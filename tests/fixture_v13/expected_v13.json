@@ -1,0 +1,2606 @@
+{
+ "C1": {
+  "after_rule_change": {
+   "denominator": 3,
+   "numerator": 1,
+   "value": 0.3333
+  },
+  "before_rule_change": {
+   "denominator": 4,
+   "numerator": 2,
+   "value": 0.5
+  },
+  "by_lane": {
+   "Build": {
+    "denominator": 3,
+    "numerator": 1,
+    "value": 0.3333
+   },
+   "Docs": {
+    "denominator": 2,
+    "numerator": 1,
+    "value": 0.5
+   },
+   "Ops": {
+    "denominator": 2,
+    "numerator": 1,
+    "value": 0.5
+   }
+  },
+  "denominator": 7,
+  "excluded": [
+   "cmt-001-09"
+  ],
+  "excluded_no_lane_idle_lines": 1,
+  "lines": [
+   {
+    "at": "2026-01-06T07:00:00Z",
+    "comment": "cmt-001-03",
+    "lane": "Docs",
+    "workable": [
+     "FIX-39"
+    ]
+   },
+   {
+    "at": "2026-01-06T13:00:00Z",
+    "comment": "cmt-001-04",
+    "lane": "Build",
+    "workable": []
+   },
+   {
+    "at": "2026-01-06T16:30:00Z",
+    "comment": "cmt-001-05",
+    "lane": "Build",
+    "workable": [
+     "FIX-34"
+    ]
+   },
+   {
+    "at": "2026-01-07T08:00:00Z",
+    "comment": "cmt-001-08",
+    "lane": "Ops",
+    "workable": []
+   },
+   {
+    "at": "2026-01-07T20:00:00Z",
+    "comment": "cmt-001-06",
+    "lane": "Docs",
+    "workable": []
+   },
+   {
+    "at": "2026-01-08T10:00:00Z",
+    "comment": "cmt-002-53",
+    "lane": "Ops",
+    "workable": [
+     "FIX-30"
+    ]
+   },
+   {
+    "at": "2026-01-08T12:00:00Z",
+    "comment": "cmt-001-07",
+    "lane": "Build",
+    "workable": []
+   }
+  ],
+  "numerator": 3,
+  "value": 0.4286
+ },
+ "C2": {
+  "share_1_or_more": {
+   "denominator": 48,
+   "numerator": 0,
+   "value": 0.0
+  },
+  "share_3_or_more": {
+   "denominator": 48,
+   "numerator": 0,
+   "value": 0.0
+  }
+ },
+ "C4": {
+  "denominator": 82,
+  "numerator": 0,
+  "value": 0.0
+ },
+ "C5": {
+  "alt_if_owner_actions_count_as_touches": {
+   "issues": [
+    "FIX-4",
+    "FIX-7",
+    "FIX-24",
+    "FIX-31",
+    "FIX-32",
+    "FIX-33",
+    "FIX-58"
+   ],
+   "note": "owner actions in the window on completed issues: FIX-4 D5 14:00, FIX-31 D6 18:00, FIX-7 D7 10:00. With FIX-6's D9 12:00 action (after window end) it is 8/48 = 0.1667",
+   "numerator": 7,
+   "value": 0.1458
+  },
+  "denominator": 48,
+  "numerator": 4,
+  "owner_comments": {
+   "FIX-24": 1,
+   "FIX-32": 1,
+   "FIX-33": 1,
+   "FIX-58": 1
+  },
+  "value": 0.0833
+ },
+ "C6": {
+  "Blocked": {
+   "exact_match": {
+    "denominator": 3,
+    "numerator": 3,
+    "value": 1.0
+   },
+   "mae": 0.0
+  },
+  "In Review": {
+   "exact_match": {
+    "denominator": 3,
+    "numerator": 2,
+    "value": 0.6667
+   },
+   "mae": 0.3333
+  },
+  "Ready": {
+   "exact_match": {
+    "denominator": 3,
+    "numerator": 2,
+    "value": 0.6667
+   },
+   "mae": 0.6667
+  },
+  "lines": [
+   {
+    "comment": "cmt-001-06",
+    "computed": {
+     "Blocked": 0,
+     "In Review": 0,
+     "Ready": 0
+    },
+    "lane": "Docs",
+    "stated": {
+     "Blocked": 0,
+     "In Review": 0,
+     "Ready": 0
+    }
+   },
+   {
+    "comment": "cmt-002-53",
+    "computed": {
+     "Blocked": 0,
+     "In Review": 0,
+     "Ready": 1
+    },
+    "lane": "Ops",
+    "stated": {
+     "Blocked": 0,
+     "In Review": 0,
+     "Ready": 1
+    }
+   },
+   {
+    "comment": "cmt-001-07",
+    "computed": {
+     "Blocked": 0,
+     "In Review": 0,
+     "Ready": 0
+    },
+    "lane": "Build",
+    "stated": {
+     "Blocked": 0,
+     "In Review": 1,
+     "Ready": 2
+    }
+   }
+  ],
+  "lines_all_right": {
+   "denominator": 3,
+   "numerator": 2,
+   "value": 0.6667
+  },
+  "not_scored": [
+   "reviews 0 in cmt-001-07"
+  ]
+ },
+ "C7": {
+  "by_author_lane": {
+   "Build": {
+    "denominator": 15,
+    "numerator": 3,
+    "value": 0.2
+   },
+   "Docs": {
+    "denominator": 57,
+    "numerator": 3,
+    "value": 0.0526
+   },
+   "Ops": {
+    "denominator": 66,
+    "numerator": 54,
+    "value": 0.8182
+   },
+   "agent_unknown": {
+    "denominator": 4,
+    "numerator": 4,
+    "value": 1.0
+   },
+   "owner": {
+    "denominator": 5,
+    "numerator": 0,
+    "value": 0.0
+   },
+   "unknown": {
+    "denominator": 1,
+    "numerator": 0,
+    "value": 0.0
+   }
+  },
+  "denominator": 148,
+  "numerator": 64,
+  "process_overhead_token_share": {
+   "denominator": 49100,
+   "numerator": 2850,
+   "value": 0.058
+  },
+  "value": 0.4324
+ },
+ "E5": {
+  "attributed": {
+   "denominator": 49100,
+   "numerator": 44750,
+   "value": 0.9114
+  },
+  "multi": {
+   "denominator": 49100,
+   "numerator": 600,
+   "value": 0.0122
+  },
+  "process_overhead": {
+   "denominator": 49100,
+   "numerator": 2850,
+   "value": 0.058
+  },
+  "total_effort_tokens": 49100,
+  "unattributed": {
+   "denominator": 49100,
+   "numerator": 900,
+   "value": 0.0183
+  }
+ },
+ "E6": {
+  "by_issue": {
+   "FIX-4": 1800,
+   "FIX-9": 3700
+  },
+  "denominator": 44750,
+  "numerator": 5500,
+  "value": 0.1229
+ },
+ "F2": {
+  "median_hours": 3.0,
+  "n": 47,
+  "no_active_share": {
+   "denominator": 48,
+   "issues": [
+    "FIX-11"
+   ],
+   "numerator": 1,
+   "value": 0.0208
+  },
+  "p75_hours": 10.25,
+  "p90_hours": 20.6
+ },
+ "F4w": {
+  "agent_review": {
+   "hours_sorted": [
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    2.0,
+    4.0,
+    8.0
+   ],
+   "median_hours": 2.0,
+   "n": 7,
+   "p90_hours": 5.6
+  },
+  "open_at_window_end": [
+   {
+    "group": "agent",
+    "issue": "FIX-45",
+    "start": "2026-01-08T22:00:00Z"
+   }
+  ],
+  "owner_review": {
+   "hours_sorted": [
+    6.0,
+    10.0
+   ],
+   "intervals": [
+    {
+     "hours": 10.0,
+     "issue": "FIX-31",
+     "why": "Approval label"
+    },
+    {
+     "hours": 6.0,
+     "issue": "FIX-32",
+     "why": "owner comment inside"
+    }
+   ],
+   "median_hours": 8.0,
+   "n": 2,
+   "p90_hours": 9.6
+  }
+ },
+ "F5": {
+  "all_blocked_intervals": 3,
+  "count": 1,
+  "intervals": [
+   {
+    "end": "2026-01-06T15:00:00Z",
+    "issue": "FIX-10",
+    "stale_hours": 0.0,
+    "start": "2026-01-06T09:00:00Z"
+   },
+   {
+    "end": "2026-01-06T20:00:00Z",
+    "issue": "FIX-34",
+    "stale_hours": 6.0,
+    "start": "2026-01-06T08:00:00Z"
+   },
+   {
+    "end": "2026-01-06T15:00:00Z",
+    "issue": "FIX-44",
+    "no_blocker": true,
+    "stale_hours": 0.0,
+    "start": "2026-01-06T11:00:00Z"
+   }
+  ],
+  "no_blocker_intervals": 1,
+  "total_hours": 6.0
+ },
+ "F8": {
+  "age_hours": {
+   "FIX-37": 9.0,
+   "FIX-38": 170.0,
+   "FIX-45": 7.0,
+   "FIX-8": 81.0
+  },
+  "by_lane": {
+   "Docs": [
+    "FIX-8",
+    "FIX-37",
+    "FIX-45"
+   ],
+   "Ops": [
+    "FIX-38"
+   ]
+  },
+  "n": 4,
+  "over_168h": 1,
+  "over_24h": 2,
+  "over_72h": 2
+ },
+ "K1": {
+  "denominator": 60,
+  "not_on_main": {
+   "denominator": 1,
+   "numerator": 1,
+   "value": 1.0
+  },
+  "numerator": 52,
+  "on_main": {
+   "denominator": 59,
+   "numerator": 51,
+   "value": 0.8644
+  },
+  "value": 0.8667
+ },
+ "K2": {
+  "absent_files": [
+   "package-lock.json",
+   "README.md"
+  ],
+  "files": {
+   "deploy/config.yml": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "docs/faq.md": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "docs/guide.md": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "docs/style.md": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "scripts/logs.sh": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "scripts/ops.sh": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/abtest.py": {
+    "commits": 1,
+    "issues": 0,
+    "retouch_pairs": 0
+   },
+   "src/auth.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "src/banner.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/cache.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/cart.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "src/coupons.py": {
+    "commits": 3,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/export.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/export_api.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/filters.py": {
+    "commits": 3,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/footer.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/giftcard.py": {
+    "commits": 3,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/giftmsg.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/header.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/import.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/invsync.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/labels.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "src/legacy_export.py": {
+    "commits": 1,
+    "issues": 0,
+    "retouch_pairs": 0
+   },
+   "src/notes.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/pricing.py": {
+    "commits": 4,
+    "issues": 3,
+    "retouch_pairs": 3
+   },
+   "src/printer.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/promo.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "src/report.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "src/returns.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/search.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 0
+   },
+   "src/slip.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/tooltip.py": {
+    "commits": 2,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "src/util.py": {
+    "commits": 1,
+    "issues": 0,
+    "retouch_pairs": 0
+   },
+   "tests/test_cache.py": {
+    "commits": 1,
+    "issues": 1,
+    "retouch_pairs": 0
+   },
+   "tests/test_pricing.py": {
+    "commits": 2,
+    "issues": 2,
+    "retouch_pairs": 1
+   },
+   "version.txt": {
+    "commits": 1,
+    "issues": 0,
+    "retouch_pairs": 0
+   }
+  },
+  "total_retouch_pairs": 9
+ },
+ "K3": {
+  "median_lines": 10.0,
+  "n_commits": 60,
+  "per_code_issue": {
+   "FIX-13": 86,
+   "FIX-9": 38
+  },
+  "share_above_500": {
+   "numerator": 0,
+   "value": 0.0
+  }
+ },
+ "K4": {
+  "alt_if_message_reverts_are_not_also_marked_hand": {
+   "hand_revert_marked": 3,
+   "unmarked": [
+    "27b0000000000000000000000000000000000000"
+   ]
+  },
+  "by_message": 2,
+  "count": 5,
+  "hand_only": 3,
+  "hand_revert_test_met": 4,
+  "hand_test": {
+   "27b0000000000000000000000000000000000000": {
+    "P": "27a0000000000000000000000000000000000000",
+    "P_added": 5,
+    "deleted": 5,
+    "from_P": 5,
+    "hours": 5.0,
+    "met": true
+   },
+   "62a0000000000000000000000000000000000000": {
+    "P": "61a0000000000000000000000000000000000000",
+    "P_added": 20,
+    "deleted": 20,
+    "from_P": 20,
+    "hours": 24.0,
+    "met": true
+   },
+   "69b0000000000000000000000000000000000000": {
+    "P": "69a0000000000000000000000000000000000000",
+    "P_added": 3,
+    "deleted": 3,
+    "from_P": 3,
+    "hours": 2.5,
+    "met": false,
+    "why": "3 lines, under 5"
+   },
+   "a2a2000000000000000000000000000000000000": {
+    "P": "63a0000000000000000000000000000000000000",
+    "P_added": 10,
+    "deleted": 10,
+    "from_P": 9,
+    "hours": 26.0,
+    "met": true,
+    "why": "exactly 90% and 90%"
+   },
+   "a3a3000000000000000000000000000000000000": {
+    "P": "64a0000000000000000000000000000000000000",
+    "P_added": 12,
+    "deleted": 12,
+    "from_P": 12,
+    "hours": 168.0,
+    "met": true,
+    "why": "exactly 7 days"
+   },
+   "a4a4000000000000000000000000000000000000": {
+    "P": "65a0000000000000000000000000000000000000",
+    "P_added": 8,
+    "deleted": 8,
+    "from_P": 8,
+    "hours": 169.0,
+    "met": false,
+    "why": "P more than 7 days earlier"
+   },
+   "a5a5000000000000000000000000000000000000": {
+    "P": "66a0000000000000000000000000000000000000",
+    "P_added": 89,
+    "deleted": 100,
+    "from_P": 89,
+    "hours": 25.0,
+    "met": false,
+    "why": "89% from one commit (the other 11 lines are 66b, same issue)"
+   },
+   "a6a6000000000000000000000000000000000000": {
+    "P": "67a0000000000000000000000000000000000000",
+    "P_added": 4,
+    "deleted": 4,
+    "from_P": 4,
+    "hours": 13.0,
+    "met": false,
+    "why": "4 lines, under 5"
+   },
+   "a7a7000000000000000000000000000000000000": {
+    "P": "68a0000000000000000000000000000000000000",
+    "P_added": 18,
+    "deleted": 10,
+    "from_P": 9,
+    "hours": 19.0,
+    "met": false,
+    "why": "90% of its deleted lines but 50% of P's added lines"
+   }
+  },
+  "list": [
+   {
+    "by_message": true,
+    "hand_revert": true,
+    "hash": "27b0000000000000000000000000000000000000",
+    "issue": "FIX-27",
+    "reverts": "27a0000000000000000000000000000000000000"
+   },
+   {
+    "by_message": false,
+    "hand_revert": true,
+    "hash": "62a0000000000000000000000000000000000000",
+    "issue": "FIX-61",
+    "reverts": "61a0000000000000000000000000000000000000"
+   },
+   {
+    "by_message": false,
+    "hand_revert": true,
+    "hash": "a2a2000000000000000000000000000000000000",
+    "issue": "FIX-63",
+    "reverts": "63a0000000000000000000000000000000000000"
+   },
+   {
+    "by_message": true,
+    "hand_revert": false,
+    "hash": "69b0000000000000000000000000000000000000",
+    "issue": "FIX-69",
+    "reverts": "69a0000000000000000000000000000000000000"
+   },
+   {
+    "by_message": false,
+    "hand_revert": true,
+    "hash": "a3a3000000000000000000000000000000000000",
+    "issue": "FIX-64",
+    "reverts": "64a0000000000000000000000000000000000000"
+   }
+  ],
+  "order": "commit time"
+ },
+ "Q1": {
+  "denominator": 11,
+  "numerator": 2,
+  "reopens": [
+   {
+    "hours": 6.0,
+    "issue": "FIX-4"
+   },
+   {
+    "hours": 9.0,
+    "issue": "FIX-8"
+   }
+  ],
+  "value": 0.1818
+ },
+ "Q2": {
+  "bounced": [
+   "FIX-9"
+  ],
+  "denominator": 6,
+  "numerator": 1,
+  "reviewed": [
+   "FIX-9",
+   "FIX-10",
+   "FIX-13",
+   "FIX-31",
+   "FIX-32",
+   "FIX-33"
+  ],
+  "value": 0.1667
+ },
+ "Q3": {
+  "0": 5,
+  "1": 0,
+  "2": 1,
+  "3+": 0
+ },
+ "Q4": {
+  "denominator": 7,
+  "numerator": 1,
+  "value": 0.1429,
+  "with_follow_up": {
+   "FIX-13": [
+    "FIX-14"
+   ]
+  }
+ },
+ "Q5": {
+  "bugs": {
+   "FIX-14": "FIX-13",
+   "FIX-22": "FIX-21"
+  },
+  "count": 2,
+  "denominator": 7,
+  "median_hours": 2.0,
+  "per_100": 28.5714
+ },
+ "Q6": {
+  "alt_if_2h_after_is_inclusive": {
+   "adds": [
+    "FIX-59"
+   ],
+   "numerator": 8,
+   "value": 0.1667
+  },
+  "calibration": {
+   "completed_marked_with_evidence": 7,
+   "completed_marked_without_evidence": 41,
+   "draw_with": 7,
+   "draw_without": 8,
+   "mature_completed_marked_with_evidence": 4,
+   "mature_completed_marked_without_evidence": 6,
+   "mature_without_list": [
+    "FIX-5",
+    "FIX-6",
+    "FIX-15",
+    "FIX-16",
+    "FIX-17",
+    "FIX-21"
+   ],
+   "note": "Pool for the 15 extra issues (completed cohort, or mature completed as in 7.1, minus the control cases) is not fixed by METHOD. Over the completed cohort 41 >= 8, so 8 are drawn. Over the mature cohort only 6 lack evidence: take all 6 and fill 2 from the rest."
+  },
+  "denominator": 48,
+  "numerator": 7,
+  "scenarios": {
+   "FIX-17": {
+    "evidence": false,
+    "why": "linear.app /issue/ URL, as in v1.2"
+   },
+   "FIX-19": {
+    "evidence": true,
+    "why": "v1.3: [docs] proof on a Build issue now counts (was false in v1.2)"
+   },
+   "FIX-54": {
+    "evidence": true,
+    "why": "URL by the Cy (FIX Ops) seat account, lane Ops, on a Build issue"
+   },
+   "FIX-55": {
+    "evidence": true,
+    "why": "linear.app URL whose path contains /document/"
+   },
+   "FIX-56": {
+    "evidence": true,
+    "why": "posted exactly 24 h before completion: window start is inclusive"
+   },
+   "FIX-57": {
+    "evidence": false,
+    "why": "linear.app /issue/ URL and linear.app /documents (no /document/)"
+   },
+   "FIX-58": {
+    "evidence": false,
+    "why": "author owner (Olive, no prefix): not an agent lane"
+   },
+   "FIX-59": {
+    "evidence": false,
+    "why": "posted exactly 2 h after completion: window end is exclusive (rule 1)"
+   },
+   "FIX-60": {
+    "evidence": false,
+    "why": "author agent_unknown (RELEASE machine line by Olive): no lane"
+   }
+  },
+  "value": 0.1458,
+  "with_evidence": [
+   "FIX-4",
+   "FIX-13",
+   "FIX-19",
+   "FIX-23",
+   "FIX-54",
+   "FIX-55",
+   "FIX-56"
+  ]
+ },
+ "Q7": {
+  "canceled": [
+   "FIX-25",
+   "FIX-27",
+   "FIX-35"
+  ],
+  "denominator": 51,
+  "duplicate": 1,
+  "not_duplicate": 2,
+  "numerator": 3,
+  "value": 0.0588
+ },
+ "Q8": {
+  "alt_if_id_must_lead_the_subject": {
+   "drops": [
+    "FIX-53"
+   ],
+   "numerator": 5,
+   "value": 0.1429
+  },
+  "denominator": 35,
+  "list": [
+   {
+    "gap_hours": 4.0,
+    "issue": "FIX-28"
+   },
+   {
+    "gap_hours": 3.0,
+    "issue": "FIX-46"
+   },
+   {
+    "gap_hours": 4.0,
+    "issue": "FIX-47"
+   },
+   {
+    "gap_hours": 2.0167,
+    "issue": "FIX-51"
+   },
+   {
+    "gap_hours": 12.0,
+    "issue": "FIX-52"
+   },
+   {
+    "gap_hours": 4.0,
+    "issue": "FIX-53"
+   }
+  ],
+  "not_counted": {
+   "FIX-48": "late commit 47b's subject is led by FIX-47; it also names FIX-48",
+   "FIX-49": "late commit 49b names FIX-49 only in the body; the subject has no ID",
+   "FIX-50": "late commit 50b is exactly 2 h after completion (more than 2 h is strict)",
+   "FIX-69": "revert 69b is 1 h after completion",
+   "FIX-9": "last commit 1 h after completion, as in v1.2"
+  },
+  "numerator": 6,
+  "value": 0.1714
+ },
+ "Q9": {
+  "abandoned": {
+   "denominator": 82,
+   "issues": [
+    "FIX-27"
+   ],
+   "numerator": 1,
+   "value": 0.0122
+  },
+  "de_start": {
+   "denominator": 82,
+   "issues": [
+    "FIX-30"
+   ],
+   "numerator": 1,
+   "value": 0.0122
+  },
+  "without_bulk_touched": {
+   "abandoned": 0.0139,
+   "de_start": 0.0139,
+   "denominator": 72
+  }
+ },
+ "_about": "Known answers for tests/fixture_v13/snapshot under METHOD.md v1.3 (section 4.9 edge rules; M5, M7, M8) and tests/fixture_v13/units/fixture.json. Whole window, all lanes, bulk-touched issues included. Hand-derived from SCENARIOS_V13.md. No metric code was run. Percentiles are type 7 (rule 13). Keys named alt_* give the value under the other reading of an ambiguity listed in SCENARIOS_V13.md section 9. expected.json in this folder is the v1.2 answer for the base snapshot only, kept for reference.",
+ "bulk_events": {
+  "agent": 1,
+  "alt_if_agent_bulk_events_do_not_mark_bulk_touched": [
+   "FIX-12",
+   "FIX-26",
+   "FIX-29",
+   "FIX-36",
+   "FIX-40"
+  ],
+  "events": [
+   {
+    "changes": 10,
+    "class": "agent",
+    "end": "2026-01-07T22:09:00Z",
+    "issues": [
+     "FIX-77",
+     "FIX-78",
+     "FIX-79",
+     "FIX-80",
+     "FIX-81"
+    ],
+    "lane": "Ops",
+    "start": "2026-01-07T22:00:00Z",
+    "why": "10 Olive changes, each within 5 min of a [ops] comment by Olive on the same issue"
+   },
+   {
+    "actor": "Olive Owner",
+    "changes": 10,
+    "class": "owner",
+    "end": "2026-01-08T15:09:00Z",
+    "issues": [
+     "FIX-12",
+     "FIX-26",
+     "FIX-29",
+     "FIX-36",
+     "FIX-40"
+    ],
+    "start": "2026-01-08T15:00:00Z",
+    "why": "no comments on these issues"
+   }
+  ],
+  "not_bulk": {
+   "FIX-41..FIX-43": "9 changes by Cy, as in v1.2",
+   "FIX-82..FIX-87": "12 Olive changes D8 02:00-02:09: 4 reassigned to Build (FIX-82, 83), 8 owner. Neither side reaches 10. A v1.2 reading makes all six bulk_touched"
+  },
+  "owner": 1
+ },
+ "bulk_touched": [
+  "FIX-12",
+  "FIX-26",
+  "FIX-29",
+  "FIX-36",
+  "FIX-40",
+  "FIX-77",
+  "FIX-78",
+  "FIX-79",
+  "FIX-80",
+  "FIX-81"
+ ],
+ "cohorts": {
+  "completed": 48,
+  "completed_code_issues": 35,
+  "completed_list": [
+   "FIX-3",
+   "FIX-4",
+   "FIX-5",
+   "FIX-6",
+   "FIX-7",
+   "FIX-9",
+   "FIX-10",
+   "FIX-11",
+   "FIX-13",
+   "FIX-14",
+   "FIX-15",
+   "FIX-16",
+   "FIX-17",
+   "FIX-18",
+   "FIX-19",
+   "FIX-20",
+   "FIX-21",
+   "FIX-22",
+   "FIX-23",
+   "FIX-24",
+   "FIX-28",
+   "FIX-31",
+   "FIX-32",
+   "FIX-33",
+   "FIX-34",
+   "FIX-39",
+   "FIX-46",
+   "FIX-47",
+   "FIX-48",
+   "FIX-49",
+   "FIX-50",
+   "FIX-51",
+   "FIX-52",
+   "FIX-53",
+   "FIX-54",
+   "FIX-55",
+   "FIX-56",
+   "FIX-57",
+   "FIX-58",
+   "FIX-59",
+   "FIX-60",
+   "FIX-61",
+   "FIX-62",
+   "FIX-63",
+   "FIX-66",
+   "FIX-67",
+   "FIX-68",
+   "FIX-69"
+  ],
+  "done_entry": 49,
+  "mature_completed": [
+   "FIX-4",
+   "FIX-5",
+   "FIX-6",
+   "FIX-13",
+   "FIX-15",
+   "FIX-16",
+   "FIX-17",
+   "FIX-19",
+   "FIX-21",
+   "FIX-23"
+  ],
+  "mature_completed_code_issues": [
+   "FIX-13",
+   "FIX-15",
+   "FIX-16",
+   "FIX-17",
+   "FIX-19",
+   "FIX-21",
+   "FIX-23"
+  ],
+  "non_standing_issues": 85,
+  "q1_mature_done_entry": [
+   "FIX-4",
+   "FIX-5",
+   "FIX-6",
+   "FIX-8",
+   "FIX-13",
+   "FIX-15",
+   "FIX-16",
+   "FIX-17",
+   "FIX-19",
+   "FIX-21",
+   "FIX-23"
+  ],
+  "touched": 82
+ },
+ "comment_authors": {
+  "cmt-001-01": {
+   "author": "agent_unknown",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-001-02": {
+   "author": "agent_unknown",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-001-03": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-001-06": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-001-07": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  },
+  "cmt-001-08": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-001-09": {
+   "author": "agent_unknown",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-002-53": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-004-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  },
+  "cmt-009-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-010-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Bea (Build 2)"
+  },
+  "cmt-019-01": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-024-01": {
+   "author": "owner",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-024-02": {
+   "author": "unknown",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-032-01": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-032-02": {
+   "author": "owner",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-033-01": {
+   "author": "owner",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-033-02": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-054-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-055-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Bea (Build 2)"
+  },
+  "cmt-056-01": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-057-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  },
+  "cmt-058-01": {
+   "author": "owner",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-059-01": {
+   "author": "agent",
+   "lane": "Docs",
+   "seat": "Ben (Docs)"
+  },
+  "cmt-060-01": {
+   "author": "agent_unknown",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-070-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-071-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  },
+  "cmt-072-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-073-01": {
+   "author": "owner",
+   "lane": null,
+   "seat": null
+  },
+  "cmt-075-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-076-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-077-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-078-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-079-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-080-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-081-01": {
+   "author": "agent",
+   "lane": "Ops",
+   "seat": "Cy (Ops)"
+  },
+  "cmt-082-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  },
+  "cmt-083-01": {
+   "author": "agent",
+   "lane": "Build",
+   "seat": "Ada (Build)"
+  }
+ },
+ "commit_dedupe": {
+  "copies_removed": 1,
+  "kept": "13a0000000000000000000000000000000000000",
+  "merge_commits": 1,
+  "removed": [
+   "13ac000000000000000000000000000000000000"
+  ]
+ },
+ "owner_account_split": {
+  "cases": {
+   "FIX-70": {
+    "at": "2026-01-06T09:30:00Z",
+    "class": "agent",
+    "comment": "cmt-070-01",
+    "lane": "Ops",
+    "minutes": 10,
+    "why": "prefixed comment by the same user exactly 10 min after: counts"
+   },
+   "FIX-71": {
+    "at": "2026-01-06T10:30:00Z",
+    "class": "agent",
+    "comment": "cmt-071-01",
+    "lane": "Build",
+    "minutes": -10,
+    "why": "prefixed comment exactly 10 min before: counts"
+   },
+   "FIX-72": {
+    "at": "2026-01-06T11:30:00Z",
+    "class": "owner",
+    "minutes": 11,
+    "why": "prefixed comment 11 min after: outside"
+   },
+   "FIX-73": {
+    "at": "2026-01-06T12:30:00Z",
+    "class": "owner",
+    "minutes": 2,
+    "why": "comment has no lane prefix (author owner)"
+   },
+   "FIX-74": {
+    "at": "2026-01-06T13:30:00Z",
+    "class": "owner",
+    "why": "the prefixed comment 1 min later is on FIX-75, a different issue"
+   },
+   "FIX-76": {
+    "at": "2026-01-06T14:30:00Z",
+    "class": "owner",
+    "minutes": 3,
+    "why": "the prefixed comment is by Cy (FIX Ops), not the same user"
+   },
+   "FIX-77..FIX-81": {
+    "class": "agent",
+    "events": 10,
+    "lane": "Ops"
+   },
+   "FIX-82,FIX-83": {
+    "class": "agent",
+    "events": 4,
+    "lane": "Build"
+   },
+   "FIX-84..FIX-87": {
+    "class": "owner",
+    "events": 8
+   },
+   "base": {
+    "class": "owner",
+    "events": 15,
+    "issues": [
+     "FIX-4",
+     "FIX-6",
+     "FIX-7",
+     "FIX-8",
+     "FIX-31",
+     "FIX-12",
+     "FIX-26",
+     "FIX-29",
+     "FIX-36",
+     "FIX-40"
+    ],
+    "why": "no comment by Olive within 10 min on the same issue"
+   }
+  },
+  "note": "FIX-6's D9 12:00 event is after window end: owner action, counted only in all_to_as_of. Every reassigned event is in the window.",
+  "owner_account_history_events": {
+   "all_to_as_of": 43,
+   "in_window": 42
+  },
+  "owner_actions": {
+   "all_to_as_of": 27,
+   "in_window": 26
+  },
+  "reassigned_by_lane": {
+   "Build": 5,
+   "Ops": 11
+  },
+  "reassigned_to_agent": 16
+ },
+ "per_issue": {
+  "FIX-1": {
+   "bulk_touched": false,
+   "lane": "Ops",
+   "overhead_tokens": 1500,
+   "standing": true
+  },
+  "FIX-10": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-06T17:00:00Z",
+   "cycle_hours": 9.5,
+   "effort_tokens": 900,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-11": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T14:00:00Z",
+   "cycle_hours": null,
+   "done_before_code": false,
+   "effort_tokens": 1650,
+   "evidence_at_done": false,
+   "lane": "Ops",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-12": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-13": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T10:00:00Z",
+   "cycle_hours": 4.5,
+   "done_before_code": false,
+   "effort_tokens": 3250,
+   "evidence_at_done": true,
+   "has_follow_up": true,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-14": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T08:00:00Z",
+   "cycle_hours": 19.0,
+   "done_before_code": false,
+   "effort_tokens": 100,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-15": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T11:00:00Z",
+   "cycle_hours": 5.25,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-16": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T02:00:00Z",
+   "cycle_hours": 13.5,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-17": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T12:00:00Z",
+   "cycle_hours": 5.5,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-18": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T18:00:00Z",
+   "cycle_hours": 51.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-19": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T13:00:00Z",
+   "cycle_hours": 6.75,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": true,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-2": {
+   "bulk_touched": false,
+   "lane": "Ops",
+   "overhead_tokens": 1350,
+   "standing": true
+  },
+  "FIX-20": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-08T11:00:00Z",
+   "cycle_hours": 3.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-21": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T14:00:00Z",
+   "cycle_hours": 6.75,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-22": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T12:00:00Z",
+   "cycle_hours": 19.0,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-23": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-05T15:00:00Z",
+   "cycle_hours": 7.0,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": true,
+   "has_follow_up": false,
+   "lane": "Build",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-24": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T09:00:00Z",
+   "cycle_hours": 14.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-25": {
+   "abandoned": false,
+   "bulk_touched": false,
+   "canceled_in_window": true,
+   "completion": null,
+   "duplicate": true,
+   "lane": "Docs",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-26": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-27": {
+   "abandoned": true,
+   "bulk_touched": false,
+   "canceled_in_window": true,
+   "code_issue": true,
+   "completion": null,
+   "de_start": false,
+   "duplicate": false,
+   "effort_tokens": 1500,
+   "lane": "Build",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-28": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T10:00:00Z",
+   "cycle_hours": 1.0,
+   "done_before_code": true,
+   "effort_tokens": 900,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-29": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-3": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-08T12:00:00Z",
+   "cycle_hours": 78.0,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-30": {
+   "abandoned": false,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": null,
+   "de_start": true,
+   "effort_tokens": 1500,
+   "lane": "Ops",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-31": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T18:00:00Z",
+   "cycle_hours": 11.0,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Ops",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-32": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T14:00:00Z",
+   "cycle_hours": 7.0,
+   "done_before_code": false,
+   "effort_tokens": 2300,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-33": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T13:00:00Z",
+   "cycle_hours": 6.25,
+   "done_before_code": false,
+   "effort_tokens": 600,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-34": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T23:00:00Z",
+   "cycle_hours": 17.0,
+   "done_before_code": false,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-35": {
+   "abandoned": false,
+   "bulk_touched": false,
+   "canceled_in_window": true,
+   "completion": null,
+   "duplicate": false,
+   "lane": "Ops",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-36": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-37": {
+   "bulk_touched": false,
+   "completion": null,
+   "effort_tokens": 900,
+   "lane": "Docs",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-38": {
+   "bulk_touched": false,
+   "completion": null,
+   "effort_tokens": 0,
+   "lane": "Ops",
+   "standing": false,
+   "touched": false
+  },
+  "FIX-39": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-07T02:00:00Z",
+   "cycle_hours": 6.0,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-4": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-05T18:00:00Z",
+   "cycle_hours": 12.0,
+   "effort_tokens": 3300,
+   "evidence_at_done": true,
+   "lane": "Build",
+   "mature": true,
+   "reopen_hours": 6.0,
+   "reopened": true,
+   "rework_tokens": 1800,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-40": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-41": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-42": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-43": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-44": {
+   "bulk_touched": false,
+   "completion": null,
+   "de_start": false,
+   "effort_tokens": 0,
+   "lane": "Build",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-45": {
+   "bulk_touched": false,
+   "completion": null,
+   "effort_tokens": 0,
+   "lane": "Docs",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-46": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T12:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": true,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-47": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T18:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": true,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-48": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T18:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-49": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T03:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-5": {
+   "abandoned": false,
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-05T09:00:00Z",
+   "cycle_hours": 3.0,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-50": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T09:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-51": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T15:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": true,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-52": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-08T20:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": true,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-53": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-08T03:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": true,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-54": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-06T08:30:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": true,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-55": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-06T20:00:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": true,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-56": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-07T16:00:00Z",
+   "cycle_hours": 25.0,
+   "effort_tokens": 0,
+   "evidence_at_done": true,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-57": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-08T06:00:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-58": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-08T08:00:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-59": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-08T09:00:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-6": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-05T10:00:00Z",
+   "cycle_hours": 3.0,
+   "effort_tokens": 1500,
+   "evidence_at_done": false,
+   "lane": "Docs",
+   "mature": true,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-60": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-08T14:00:00Z",
+   "cycle_hours": 2.0,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Ops",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-61": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T11:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": true
+  },
+  "FIX-62": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T10:30:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": false
+  },
+  "FIX-63": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T15:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": true
+  },
+  "FIX-64": {
+   "bulk_touched": false,
+   "code_issue": true,
+   "completed_cohort": false,
+   "completion": "2026-01-01T14:00:00Z",
+   "effort_tokens": 0,
+   "lane": "Build",
+   "standing": false,
+   "touched": false,
+   "work_reverted": true
+  },
+  "FIX-65": {
+   "bulk_touched": false,
+   "code_issue": true,
+   "completed_cohort": false,
+   "completion": "2026-01-01T11:45:00Z",
+   "effort_tokens": 0,
+   "lane": "Build",
+   "standing": false,
+   "touched": false,
+   "work_reverted": false
+  },
+  "FIX-66": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-06T21:00:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": false
+  },
+  "FIX-67": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T06:30:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": false
+  },
+  "FIX-68": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T12:30:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": false
+  },
+  "FIX-69": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-08T08:30:00Z",
+   "cycle_hours": 2.0,
+   "done_before_code": false,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true,
+   "work_reverted": true
+  },
+  "FIX-7": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": "2026-01-07T14:00:00Z",
+   "cycle_hours": 28.0,
+   "effort_tokens": 0,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopen_hours": 22.0,
+   "reopened": true,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-70": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-71": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-72": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-73": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-74": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-75": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-76": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-77": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-78": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-79": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-8": {
+   "bounces": 0,
+   "bulk_touched": false,
+   "code_issue": false,
+   "completion": null,
+   "effort_tokens": 2100,
+   "lane": "Docs",
+   "q1_cohort": true,
+   "reopen_hours": 9.0,
+   "reopened": true,
+   "rework_tokens": 0,
+   "standing": false,
+   "touched": true
+  },
+  "FIX-80": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-81": {
+   "bulk_touched": true,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-82": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-83": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-84": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-85": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-86": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-87": {
+   "bulk_touched": false,
+   "completion": null,
+   "lane": "none",
+   "standing": false,
+   "touched": true
+  },
+  "FIX-9": {
+   "bounces": 2,
+   "bulk_touched": false,
+   "code_issue": true,
+   "completion": "2026-01-07T06:00:00Z",
+   "cycle_hours": 23.0,
+   "done_before_code": false,
+   "effort_tokens": 7750,
+   "evidence_at_done": false,
+   "lane": "Build",
+   "mature": false,
+   "reopened": false,
+   "rework_tokens": 3700,
+   "standing": false,
+   "touched": true
+  }
+ },
+ "standing": {
+  "detected": [
+   "FIX-2"
+  ],
+  "listed": [
+   "FIX-1"
+  ],
+  "not_standing_50_comments_done": [
+   "FIX-3"
+  ]
+ },
+ "timelines": {
+  "FIX-11": {
+   "first_active": null,
+   "intervals": [
+    [
+     "backlog",
+     "2026-01-05T12:30:00Z",
+     "2026-01-06T14:00:00Z"
+    ],
+    [
+     "done",
+     "2026-01-06T14:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ],
+   "stage_at": {
+    "2026-01-06T13:00:00Z": "backlog"
+   }
+  },
+  "FIX-30": {
+   "intervals": [
+    [
+     "backlog",
+     "2026-01-07T13:00:00Z",
+     "2026-01-07T14:00:00Z"
+    ],
+    [
+     "active",
+     "2026-01-07T14:00:00Z",
+     "2026-01-07T16:00:00Z"
+    ],
+    [
+     "ready",
+     "2026-01-07T16:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ],
+   "note": "the 13:30 assignee change is not a state change"
+  },
+  "FIX-39": {
+   "intervals": [
+    [
+     "ready",
+     "2026-01-05T12:00:00Z",
+     "2026-01-06T20:00:00Z"
+    ],
+    [
+     "active",
+     "2026-01-06T20:00:00Z",
+     "2026-01-07T02:00:00Z"
+    ],
+    [
+     "done",
+     "2026-01-07T02:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ],
+   "stage_at": {
+    "2026-01-06T07:00:00Z": "ready"
+   }
+  },
+  "FIX-44": {
+   "intervals": [
+    [
+     "backlog",
+     "2026-01-06T10:30:00Z",
+     "2026-01-06T11:00:00Z"
+    ],
+    [
+     "blocked",
+     "2026-01-06T11:00:00Z",
+     "2026-01-06T15:00:00Z"
+    ],
+    [
+     "backlog",
+     "2026-01-06T15:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ]
+  },
+  "FIX-45": {
+   "intervals": [
+    [
+     "backlog",
+     "2026-01-08T20:30:00Z",
+     "2026-01-08T21:00:00Z"
+    ],
+    [
+     "active",
+     "2026-01-08T21:00:00Z",
+     "2026-01-08T22:00:00Z"
+    ],
+    [
+     "review",
+     "2026-01-08T22:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ],
+   "stage_at_window_end": "review"
+  },
+  "FIX-6": {
+   "intervals": [
+    [
+     "backlog",
+     "2026-01-05T05:20:00Z",
+     "2026-01-05T07:00:00Z"
+    ],
+    [
+     "active",
+     "2026-01-05T07:00:00Z",
+     "2026-01-05T10:00:00Z"
+    ],
+    [
+     "done",
+     "2026-01-05T10:00:00Z",
+     "2026-01-09T12:00:00Z"
+    ],
+    [
+     "active",
+     "2026-01-09T12:00:00Z",
+     "2026-01-10T17:00:00Z"
+    ]
+   ],
+   "stage_at_window_end": "done"
+  }
+ }
+}

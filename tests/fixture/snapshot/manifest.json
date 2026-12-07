@@ -1,0 +1,43 @@
+{
+ "unit": "FIX",
+ "run": "fixture",
+ "as_of": "2026-01-10T17:00:00Z",
+ "extractor_version": "1.0",
+ "files": {
+  "branches.json": {
+   "sha256": "c980ee3287b2182ea322505cd60d8c4b8187c7abe976850d39e6b2b448a851c8",
+   "bytes": 509,
+   "rows": 4
+  },
+  "commits.jsonl": {
+   "sha256": "76be770a9f566aa134290cf86b1f9e33085e11c027babee473ffb9d26ee46c34",
+   "bytes": 11514,
+   "rows": 32
+  },
+  "context/unit-profile.md": {
+   "sha256": "96c5a9f1f3a2271ebb4a1d8731fd95d6d27345eb7511c29a6af8f69ee9efed87",
+   "bytes": 522,
+   "rows": null
+  },
+  "diffs.jsonl.gz": {
+   "sha256": "ddcc360b681d458e65be1e1d1b90a74a482d37de3efda3c79537ac1399edb9b9",
+   "bytes": 1243,
+   "rows": 28
+  },
+  "issues.jsonl": {
+   "sha256": "609f71b9a21efb3d12c2f08cdf7530220c5372423774003dfaca9b4a4bebece1",
+   "bytes": 69547,
+   "rows": 45
+  },
+  "states.json": {
+   "sha256": "cb5ad451a481eed7ed3a37da6e2244b80016765b31dcd549ff097360cf0ca8fe",
+   "bytes": 715,
+   "rows": 10
+  },
+  "turns.csv.gz": {
+   "sha256": "ec951c6cf5f1874d448ebd461a71de8324e73266f784a4499c39bca53b0d4bf3",
+   "bytes": 901,
+   "rows": 157
+  }
+ }
+}

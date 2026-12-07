@@ -1,0 +1,225 @@
+{
+ "_about": "Known answers for tests/fixture_dd/snapshot under SPEC.md (docs/proxy-measures-spec.md in this repository) sections 1 to 3, METHOD.md v1.2 terms, and tests/fixture_dd/units/fixture.json. Hand-derived from the scenario design in SCENARIOS_DD.md. No metric code was written. Only values code must compute without a model are here. expected.json in this folder is the base fixture's file, copied unchanged: it describes tests/fixture/snapshot and is NOT the answer for this snapshot.",
+ "_conventions": {
+  "times": "UTC unless a key ends in _et. ET = UTC-5.",
+  "window": "2026-01-05T05:00:00Z to 2026-01-09T05:00:00Z. Mature = completed before 2026-01-06T05:00:00Z.",
+  "c1_rule_change": "2026-01-07T12:00:00Z (the unit's rule_changes.C1.at, used in place of the instant SPEC.md names for the real unit).",
+  "rounding": "4 decimals. Percentiles type 7 (METHOD rule 13).",
+  "boundaries_tested_on_purpose": [
+   "DD1 qualifying pair at exactly 5 touch-back lines (FIX-56, FIX-57): 5 or more qualifies.",
+   "DD1 hotspot at exactly 10 distinct issues (src/orders.py): 10 or more is a hotspot.",
+   "DD2 due date equal to the turn end's ET date (FIX-93, due 2026-01-08): on or before qualifies.",
+   "DD2 due date one day after the ET date but equal to the UTC date (FIX-84, due 2026-01-09, at 2026-01-09T02:00Z and 04:00Z): not startable."
+  ],
+  "boundaries_avoided": "No other event sits on a boundary: no commit at exactly 72 h after done(X), no turn end at 07:55 or 08:45 ET, no silence of exactly 30 minutes, no CLAIM or move at exactly 15 minutes, no latency of exactly 2 hours, nothing at the C1 instant or the window edges."
+ },
+ "DD1": {
+  "denominator": 18,
+  "denominator_list": ["FIX-13", "FIX-15", "FIX-16", "FIX-17", "FIX-19", "FIX-21", "FIX-23", "FIX-50", "FIX-52", "FIX-54", "FIX-55", "FIX-56", "FIX-59", "FIX-61", "FIX-63", "FIX-64", "FIX-68", "FIX-72"],
+  "done_x": {
+   "FIX-13": "2026-01-05T10:00:00Z", "FIX-15": "2026-01-05T11:00:00Z", "FIX-16": "2026-01-06T02:00:00Z", "FIX-17": "2026-01-05T12:00:00Z",
+   "FIX-19": "2026-01-05T13:00:00Z", "FIX-21": "2026-01-05T14:00:00Z", "FIX-23": "2026-01-05T15:00:00Z", "FIX-50": "2026-01-05T10:30:00Z",
+   "FIX-52": "2026-01-05T11:30:00Z", "FIX-54": "2026-01-05T12:30:00Z", "FIX-55": "2026-01-05T20:30:00Z", "FIX-56": "2026-01-05T13:30:00Z",
+   "FIX-59": "2026-01-05T14:30:00Z", "FIX-61": "2026-01-05T15:00:00Z", "FIX-63": "2026-01-05T16:00:00Z", "FIX-64": "2026-01-05T12:30:00Z",
+   "FIX-68": "2026-01-05T17:00:00Z", "FIX-72": "2026-01-05T19:00:00Z"
+  },
+  "follow_up_pairs": [
+   {"x": "FIX-13", "y": "FIX-14", "label": "reactive", "touch_back": 3, "commits": [{"hash": "14a0000000000000000000000000000000000000", "commit_at": "2026-01-05T20:00:00Z", "hours_after_done_x": 10.0, "touch_back": 3}]},
+   {"x": "FIX-17", "y": "FIX-18", "label": "planned", "touch_back": 2, "commits": [{"hash": "18a0000000000000000000000000000000000000", "commit_at": "2026-01-05T16:00:00Z", "hours_after_done_x": 4.0, "touch_back": 2}]},
+   {"x": "FIX-19", "y": "FIX-20", "label": "reactive", "touch_back": 1, "commits": [{"hash": "20a0000000000000000000000000000000000000", "commit_at": "2026-01-08T09:00:00Z", "hours_after_done_x": 68.0, "touch_back": 1}]},
+   {"x": "FIX-50", "y": "FIX-51", "label": "reactive", "touch_back": 6, "commits": [{"hash": "51a0000000000000000000000000000000000000", "commit_at": "2026-01-05T18:00:00Z", "hours_after_done_x": 7.5, "touch_back": 4}, {"hash": "51b0000000000000000000000000000000000000", "commit_at": "2026-01-06T07:00:00Z", "hours_after_done_x": 20.5, "touch_back": 2}]},
+   {"x": "FIX-50", "y": "FIX-65", "label": "planned", "touch_back": 1, "commits": [{"hash": "65a0000000000000000000000000000000000000", "commit_at": "2026-01-06T13:00:00Z", "hours_after_done_x": 26.5, "touch_back": 1}]},
+   {"x": "FIX-52", "y": "FIX-53", "label": "reactive", "touch_back": 4, "commits": [{"hash": "53a0000000000000000000000000000000000000", "commit_at": "2026-01-06T09:00:00Z", "hours_after_done_x": 21.5, "touch_back": 4}]},
+   {"x": "FIX-54", "y": "FIX-55", "label": "planned", "touch_back": 7, "commits": [{"hash": "55a0000000000000000000000000000000000000", "commit_at": "2026-01-05T20:00:00Z", "hours_after_done_x": 7.5, "touch_back": 7}]},
+   {"x": "FIX-56", "y": "FIX-57", "label": "reactive", "touch_back": 5, "commits": [{"hash": "57a0000000000000000000000000000000000000", "commit_at": "2026-01-06T11:00:00Z", "hours_after_done_x": 21.5, "touch_back": 5}]},
+   {"x": "FIX-56", "y": "FIX-58", "label": "planned", "touch_back": 6, "commits": [{"hash": "58a0000000000000000000000000000000000000", "commit_at": "2026-01-06T14:00:00Z", "hours_after_done_x": 24.5, "touch_back": 6}]},
+   {"x": "FIX-68", "y": "FIX-69", "label": "reactive", "touch_back": 3, "commits": [{"hash": "69a0000000000000000000000000000000000000", "commit_at": "2026-01-06T15:00:00Z", "hours_after_done_x": 22.0, "touch_back": 3}]},
+   {"x": "FIX-72", "y": "FIX-73", "label": "reactive", "touch_back": 4, "commits": [{"hash": "73a0000000000000000000000000000000000000", "commit_at": "2026-01-07T09:00:00Z", "hours_after_done_x": 38.0, "touch_back": 4}]},
+   {"x": "FIX-72", "y": "FIX-74", "label": "reactive", "touch_back": 4, "commits": [{"hash": "74a0000000000000000000000000000000000000", "commit_at": "2026-01-07T14:00:00Z", "hours_after_done_x": 43.0, "touch_back": 4}]}
+  ],
+  "pair_counts": {"all": 12, "reactive": 8, "planned": 4},
+  "not_pairs": {
+   "FIX-59/FIX-60": "commit 60a0... names both FIX-59 and FIX-60",
+   "FIX-61/FIX-62": "commit 62a0... is 73 h after done(FIX-61)",
+   "FIX-63/FIX-64": "commit 64a0... is 4 h before done(FIX-63)",
+   "FIX-70/FIX-71": "FIX-70 is not mature (done 2026-01-06T10:00:00Z)",
+   "FIX-50/FIX-66": "touch-back 0 (seed lines only)",
+   "FIX-50/FIX-67": "touch-back 0 (seed lines only)",
+   "FIX-13/FIX-9": "touch-back 0 (seed lines only)",
+   "FIX-15/FIX-16": "touch-back 0 (seed line only)"
+  },
+  "qualifying_pairs": [
+   {"x": "FIX-50", "y": "FIX-51", "touch_back": 6},
+   {"x": "FIX-56", "y": "FIX-57", "touch_back": 5}
+  ],
+  "qualifying_pair_count": 2,
+  "rework": {"numerator": 2, "denominator": 18, "value": 0.1111, "x_with_qualifying_pair": ["FIX-50", "FIX-56"]},
+  "reading": "Inconclusive (2 qualifying pairs, fewer than 30). All 2 pairs go to review.",
+  "baseline": {
+   "unit": "one entry per (X, commit). In this fixture every baseline commit relates to exactly one X, so counting distinct commits gives the same numbers.",
+   "reactive": {"numerator": 9, "denominator": 10, "value": 0.9, "commits": [
+    {"x": "FIX-13", "commit": "14a0000000000000000000000000000000000000", "y": "FIX-14", "touch_back": 3},
+    {"x": "FIX-19", "commit": "20a0000000000000000000000000000000000000", "y": "FIX-20", "touch_back": 1},
+    {"x": "FIX-50", "commit": "51a0000000000000000000000000000000000000", "y": "FIX-51", "touch_back": 4},
+    {"x": "FIX-50", "commit": "51b0000000000000000000000000000000000000", "y": "FIX-51", "touch_back": 2},
+    {"x": "FIX-50", "commit": "66a0000000000000000000000000000000000000", "y": "FIX-66", "touch_back": 0},
+    {"x": "FIX-52", "commit": "53a0000000000000000000000000000000000000", "y": "FIX-53", "touch_back": 4},
+    {"x": "FIX-56", "commit": "57a0000000000000000000000000000000000000", "y": "FIX-57", "touch_back": 5},
+    {"x": "FIX-68", "commit": "69a0000000000000000000000000000000000000", "y": "FIX-69", "touch_back": 3},
+    {"x": "FIX-72", "commit": "73a0000000000000000000000000000000000000", "y": "FIX-73", "touch_back": 4},
+    {"x": "FIX-72", "commit": "74a0000000000000000000000000000000000000", "y": "FIX-74", "touch_back": 4}]},
+   "planned": {"numerator": 4, "denominator": 7, "value": 0.5714, "commits": [
+    {"x": "FIX-13", "commit": "09a0000000000000000000000000000000000000", "y": "FIX-9", "touch_back": 0},
+    {"x": "FIX-15", "commit": "16a0000000000000000000000000000000000000", "y": "FIX-16", "touch_back": 0},
+    {"x": "FIX-17", "commit": "18a0000000000000000000000000000000000000", "y": "FIX-18", "touch_back": 2},
+    {"x": "FIX-50", "commit": "65a0000000000000000000000000000000000000", "y": "FIX-65", "touch_back": 1},
+    {"x": "FIX-50", "commit": "67a0000000000000000000000000000000000000", "y": "FIX-67", "touch_back": 0},
+    {"x": "FIX-54", "commit": "55a0000000000000000000000000000000000000", "y": "FIX-55", "touch_back": 7},
+    {"x": "FIX-56", "commit": "58a0000000000000000000000000000000000000", "y": "FIX-58", "touch_back": 6}]},
+   "ratio_reactive_to_planned": 1.575,
+   "excluded_from_baseline": {
+    "13b5e7c0...": "names FIX-13 (and is before its done)",
+    "60a0...": "names FIX-59",
+    "62a0...": "73 h after done(FIX-61)",
+    "64a0...": "before done(FIX-63)",
+    "09b0..., 24a0..., 105a0..., 82a0..., 100a0..., 101a0..., 87a0...": "change no old line (additions only)"
+   }
+  },
+  "hotspots": {
+   "src/orders.py": {"issues": 10, "issue_list": ["FIX-50", "FIX-51", "FIX-65", "FIX-66", "FIX-67", "FIX-82", "FIX-87", "FIX-100", "FIX-101", "FIX-105"], "planned_pairs": 1, "reactive_pairs": 1}
+  },
+  "hotspot_pair_rule_used": "a pair counts for a file when Y's touch-back on X includes origin lines in that file's provenance rows",
+  "largest_non_hotspot_files": {"src/pricing.py": 3, "src/checkout.py": 3, "src/history.py": 3}
+ },
+ "DD2": {
+  "turn_ends_in_window": 26,
+  "turn_rows_outside_window": 1,
+  "left_out_pc_off": {"count": 1, "list": [{"seat": "Ada (Build)", "end_at": "2026-01-08T23:00:00Z", "silence": "2026-01-08T23:00:00Z to 2026-01-08T23:45:00Z (45 min)"}]},
+  "kept_near_miss": {"seat": "Ada (Build)", "end_at": "2026-01-08T21:00:00Z", "silence_minutes": 25},
+  "counts_by_class_all": {"error_stop": 2, "stop": 3, "meeting": 3, "waiting": 4, "queue_empty": 9, "other_line": 2, "no_line": 3},
+  "counts_by_class_not_left_out": {"error_stop": 2, "stop": 3, "meeting": 3, "waiting": 4, "queue_empty": 8, "other_line": 2, "no_line": 3},
+  "counts_by_seat_and_class_all": {
+   "Ada (Build)": {"queue_empty": 3, "waiting": 1, "stop": 1, "no_line": 2, "other_line": 1},
+   "Bea (Build 2)": {"no_line": 1, "queue_empty": 1, "error_stop": 2, "stop": 1, "waiting": 1},
+   "Ben (Docs)": {"queue_empty": 4, "meeting": 1, "waiting": 1},
+   "Cy (Ops)": {"queue_empty": 1, "meeting": 2, "stop": 1, "waiting": 1, "other_line": 1}
+  },
+  "stops_all": 8,
+  "decision_ends_all": 18,
+  "decision_ends_not_left_out": 17,
+  "before_rule_change": {"decision_ends": 4, "early_stops": 1, "early_stop_rate": 0.25},
+  "after_rule_change": {"decision_ends": 13, "early_stops": 4, "early_stop_rate": 0.3077},
+  "all_window": {"decision_ends": 17, "early_stops": 5, "early_stop_rate": 0.2941},
+  "early_stops": [
+   {"seat": "Ben (Docs)", "lane": "Docs", "end_at": "2026-01-05T14:00:00Z", "end_et": "2026-01-05 09:00", "class": "queue_empty", "top_item": "FIX-39", "period": "before"},
+   {"seat": "Ada (Build)", "lane": "Build", "end_at": "2026-01-08T17:40:00Z", "end_et": "2026-01-08 12:40", "class": "queue_empty", "top_item": "FIX-82", "period": "after"},
+   {"seat": "Ada (Build)", "lane": "Build", "end_at": "2026-01-08T20:00:00Z", "end_et": "2026-01-08 15:00", "class": "waiting", "top_item": "FIX-87", "period": "after"},
+   {"seat": "Ada (Build)", "lane": "Build", "end_at": "2026-01-09T02:00:00Z", "end_et": "2026-01-08 21:00", "class": "other_line", "top_item": "FIX-93", "period": "after"},
+   {"seat": "Ada (Build)", "lane": "Build", "end_at": "2026-01-09T04:00:00Z", "end_et": "2026-01-08 23:00", "class": "no_line", "top_item": "FIX-92", "period": "after"}
+  ],
+  "review_set_after_rule_change": "all 4 after-rule early stops (fewer than 30)",
+  "turn_ends": [
+   {"seat": "Ben (Docs)", "end_at": "2026-01-05T14:00:00Z", "class": "queue_empty", "left_out": false, "period": "before", "startable": ["FIX-39"], "top_item": "FIX-39", "early_stop": true, "latency_hours": 19.8, "next_wake": "peer"},
+   {"seat": "Ben (Docs)", "end_at": "2026-01-06T10:00:00Z", "class": "queue_empty", "left_out": false, "period": "before", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-3", "FIX-8"]},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-06T13:50:00Z", "class": "queue_empty", "left_out": false, "period": "before", "startable": [], "top_item": null, "early_stop": false},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-06T14:30:00Z", "class": "meeting", "left_out": false, "period": "before", "startable": [], "top_item": null},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-06T15:30:00Z", "class": "stop", "left_out": false, "period": "before", "startable": [], "top_item": null},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-07T10:00:00Z", "class": "waiting", "left_out": false, "period": "before", "startable": [], "top_item": null, "early_stop": false},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-07T13:10:00Z", "class": "meeting", "left_out": false, "period": "after", "startable": [], "top_item": null},
+   {"seat": "Cy (Ops)", "end_at": "2026-01-07T15:00:00Z", "class": "other_line", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false},
+   {"seat": "Ben (Docs)", "end_at": "2026-01-08T12:30:00Z", "class": "queue_empty", "left_out": false, "period": "after", "startable": ["FIX-95", "FIX-96", "FIX-97"], "top_item": "FIX-96", "early_stop": false, "why_not_early": "CLAIM by Ben at 12:40", "latency_hours": 0.0833, "next_wake": "peer"},
+   {"seat": "Ben (Docs)", "end_at": "2026-01-08T13:05:00Z", "class": "meeting", "left_out": false, "period": "after", "startable": ["FIX-95", "FIX-96", "FIX-97"], "top_item": "FIX-96", "latency_hours": 0.8333, "next_wake": "scheduled"},
+   {"seat": "Ben (Docs)", "end_at": "2026-01-08T14:10:00Z", "class": "waiting", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-8", "FIX-96"]},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-08T17:25:00Z", "class": "no_line", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-100", "FIX-101"]},
+   {"seat": "Ben (Docs)", "end_at": "2026-01-08T17:30:00Z", "class": "queue_empty", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-8", "FIX-95"]},
+   {"seat": "Ada (Build)", "end_at": "2026-01-08T17:40:00Z", "class": "queue_empty", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-82", "FIX-87", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-82", "early_stop": true, "latency_hours": 0.6333, "next_wake": "peer", "cap_owned": ["FIX-105"]},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-08T17:50:00Z", "class": "queue_empty", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-100", "FIX-101"]},
+   {"seat": "Ada (Build)", "end_at": "2026-01-08T18:30:00Z", "class": "queue_empty", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-82", "FIX-87", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-82", "early_stop": false, "why_not_early": "Ada moved FIX-82 into In Progress at 18:40", "latency_hours": 0.0833, "next_wake": "peer"},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-08T19:00:00Z", "class": "error_stop", "left_out": false, "period": "after", "startable": [], "top_item": null},
+   {"seat": "Ada (Build)", "end_at": "2026-01-08T20:00:00Z", "class": "waiting", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-87", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-87", "early_stop": true, "latency_hours": 0.8, "next_wake": "scheduled", "cap_owned": ["FIX-82"]},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-08T20:30:00Z", "class": "stop", "left_out": false, "period": "after", "startable": [], "top_item": null},
+   {"seat": "Ada (Build)", "end_at": "2026-01-08T21:00:00Z", "class": "stop", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-87", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-87", "latency_hours": 1.8, "next_wake": "human"},
+   {"seat": "Ada (Build)", "end_at": "2026-01-08T23:00:00Z", "class": "queue_empty", "left_out": true, "period": "after", "startable": ["FIX-80", "FIX-87", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-87", "early_stop": false},
+   {"seat": "Ada (Build)", "end_at": "2026-01-09T00:30:00Z", "class": "no_line", "left_out": false, "period": "after", "startable": [], "top_item": null, "early_stop": false, "cap_owned": ["FIX-82", "FIX-87"]},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-09T01:00:00Z", "class": "waiting", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-81", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-81", "early_stop": false, "why_not_early": "CLAIM by Bea at 01:10", "latency_hours": 0.0833, "next_wake": "peer"},
+   {"seat": "Ada (Build)", "end_at": "2026-01-09T02:00:00Z", "class": "other_line", "left_out": false, "period": "after", "startable": ["FIX-80", "FIX-91", "FIX-92", "FIX-93"], "top_item": "FIX-93", "early_stop": true, "latency_hours": 1.55, "next_wake": "peer", "cap_owned": ["FIX-87"]},
+   {"seat": "Bea (Build 2)", "end_at": "2026-01-09T03:00:00Z", "class": "error_stop", "left_out": false, "period": "after", "startable": [], "top_item": null, "cap_owned": ["FIX-81", "FIX-93"]},
+   {"seat": "Ada (Build)", "end_at": "2026-01-09T04:00:00Z", "class": "no_line", "left_out": false, "period": "after", "startable": ["FIX-91", "FIX-92"], "top_item": "FIX-92", "early_stop": true, "latency_hours": 2.1667, "next_wake": "scheduled", "cap_owned": ["FIX-87"]}
+  ],
+  "never_startable_in_dd2_times": {
+   "FIX-84": "due 2026-01-09, after every turn end's ET date (the UTC date matches at 2026-01-09T01:00Z to 04:00Z)",
+   "FIX-85": "Decision label",
+   "FIX-86": "Approval label",
+   "FIX-88": "blocked by FIX-89, which is in Backlog",
+   "FIX-89": "Backlog",
+   "FIX-90": "blocked with no blocks relation (METHOD rule 9)",
+   "FIX-102": "In Progress from 2026-01-08T16:00Z, owned by nobody (Build has two seats, no CLAIM, no assignee)"
+  },
+  "wake_latency": {
+   "n": 10,
+   "all": {"median_hours": 0.8167, "p90_hours": 3.93, "share_over_2h": {"numerator": 2, "denominator": 10, "value": 0.2}},
+   "by_seat": {
+    "Ada (Build)": {"n": 6, "hours_sorted": [0.0833, 0.6333, 0.8, 1.55, 1.8, 2.1667], "median_hours": 1.175, "p90_hours": 1.9833},
+    "Bea (Build 2)": {"n": 1, "hours_sorted": [0.0833], "median_hours": 0.0833, "p90_hours": 0.0833},
+    "Ben (Docs)": {"n": 3, "hours_sorted": [0.0833, 0.8333, 19.8], "median_hours": 0.8333, "p90_hours": 16.0067}
+   },
+   "by_next_wake": {
+    "peer": {"n": 6, "hours_sorted": [0.0833, 0.0833, 0.0833, 0.6333, 1.55, 19.8], "median_hours": 0.3583, "p90_hours": 10.675},
+    "scheduled": {"n": 3, "hours_sorted": [0.8, 0.8333, 2.1667], "median_hours": 0.8333, "p90_hours": 1.9},
+    "human": {"n": 1, "hours_sorted": [1.8], "median_hours": 1.8, "p90_hours": 1.8}
+   }
+  },
+  "wake_share_of_turn_ends_in_window": {
+   "denominator": 26,
+   "peer": {"numerator": 12, "value": 0.4615},
+   "scheduled": {"numerator": 6, "value": 0.2308},
+   "human": {"numerator": 4, "value": 0.1538},
+   "task_notification": {"numerator": 1, "value": 0.0385},
+   "host_synthetic": {"numerator": 1, "value": 0.0385},
+   "system": {"numerator": 1, "value": 0.0385},
+   "blank": {"numerator": 1, "value": 0.0385}
+  }
+ },
+ "DD3": {
+  "denominator": 18,
+  "bugs_in_window": ["FIX-14", "FIX-20", "FIX-22", "FIX-51", "FIX-53", "FIX-55", "FIX-60", "FIX-62", "FIX-64", "FIX-66", "FIX-69", "FIX-71", "FIX-73", "FIX-74"],
+  "candidates": [
+   {"bug": "FIX-14", "x": "FIX-13", "touch_back": 3, "bulk_flag": false, "hours_done_x_to_bug_created": 2.0, "bug_creator": "Olive Owner"},
+   {"bug": "FIX-20", "x": "FIX-19", "touch_back": 1, "bulk_flag": false, "hours_done_x_to_bug_created": 20.0, "bug_creator": "Olive Owner"},
+   {"bug": "FIX-51", "x": "FIX-50", "touch_back": 6, "bulk_flag": false, "hours_done_x_to_bug_created": 3.5, "bug_creator": "Bea (FIX Build 2)"},
+   {"bug": "FIX-53", "x": "FIX-52", "touch_back": 4, "bulk_flag": false, "hours_done_x_to_bug_created": 3.5, "bug_creator": "Olive Owner"},
+   {"bug": "FIX-62", "x": "FIX-61", "touch_back": 6, "bulk_flag": false, "hours_done_x_to_bug_created": 19.0, "bug_creator": "Ada (FIX Build)"},
+   {"bug": "FIX-73", "x": "FIX-72", "touch_back": 4, "bulk_flag": true, "hours_done_x_to_bug_created": 21.0, "bug_creator": "Olive Owner"},
+   {"bug": "FIX-74", "x": "FIX-72", "touch_back": 4, "bulk_flag": false, "hours_done_x_to_bug_created": 25.0, "bug_creator": "Olive Owner"}
+  ],
+  "candidate_count": 7,
+  "candidate_bug_count": 7,
+  "bulk_flagged_candidates": 1,
+  "candidate_bugs_by_creator": {"human_users": 5, "agents": 2},
+  "excluded": {
+   "FIX-55/FIX-54": "done(FIX-54) 2026-01-05T12:30Z is after FIX-55 was created (09:00Z)",
+   "FIX-64/FIX-63": "done(FIX-63) 2026-01-05T16:00Z is after FIX-64 was created (08:00Z)",
+   "FIX-60/FIX-59": "the fix commit names FIX-59",
+   "FIX-69/FIX-68": "FIX-68 is FIX-69's parent",
+   "FIX-71/FIX-70": "FIX-70 is not mature",
+   "FIX-66": "fix touches only seed lines (commit 0b0b..., no issue)",
+   "FIX-22": "fix touches only seed lines (commit 0b0b..., no issue)"
+  },
+  "review_set": "all 7 candidates (7 candidate bugs, not more than 60)",
+  "second_model_set": "all 7 candidates (fewer than 20)",
+  "agreement_needed": "at least 5 of 7 (70% of 7 is 4.9)",
+  "q5_escapes_in_snapshot": {"FIX-14": "FIX-13", "FIX-22": "FIX-21"},
+  "q5_escapes_that_are_candidates": {"numerator": 1, "denominator": 2, "list": ["FIX-14/FIX-13"]}
+ },
+ "not_tested_by_the_fixture": [
+  "DD1: the random sample of 30 qualifying pairs, the second model's 10, reviewer verdicts, confirmed share, adjusted rework rate, Wilson range, Pass, Fail and Too close.",
+  "DD2: the second model's 10 picks, reviewer verdicts, confirmed share, adjusted early-stop rate, Wilson range, the reading.",
+  "DD3: reviewer answers, the skeptic pass, confirmed escapes, the confirmed escape rate and range, median hours for confirmed escapes, who created confirmed bugs, the candidate count with no reviewer yes, how many Q5 escapes became confirmed, the sampled-bugs estimate (no sampling at 7 bugs).",
+  "Section 4: mixing planted cases into review queues and the 7 of 9 gate.",
+  "DD2 cap with standing issues: no lane with a startable item has an active standing issue, so whether standing issues count toward the cap is not tested.",
+  "DD2 standing issue in Ready, Needs Human items, a seat with no next turn (every startable turn end has a later turn).",
+  "DD3: X as B's child, a Bug created before the window, ignore-list paths in fix commits.",
+  "DD1: a later commit that blames lines to a commit naming two issues (60a0...), and PLAN's 14-day second view.",
+  "Stop words inside longer words (for example rest in restore): no line in the fixture classifies differently under substring and whole-word matching."
+ ]
+}

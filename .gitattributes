@@ -1,0 +1,3 @@
+# Keep snapshot bytes exact: their SHA-256 hashes are checked before every run.
+tests/**/snapshot/** -text
+*.gz binary

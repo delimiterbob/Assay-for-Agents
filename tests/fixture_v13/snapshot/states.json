@@ -1,0 +1,52 @@
+[
+ {
+  "name": "Triage",
+  "type": "triage",
+  "position": 0
+ },
+ {
+  "name": "Backlog",
+  "type": "backlog",
+  "position": 1
+ },
+ {
+  "name": "Ready",
+  "type": "unstarted",
+  "position": 2
+ },
+ {
+  "name": "In Progress",
+  "type": "started",
+  "position": 3
+ },
+ {
+  "name": "In Review",
+  "type": "started",
+  "position": 4
+ },
+ {
+  "name": "Blocked",
+  "type": "started",
+  "position": 5
+ },
+ {
+  "name": "Needs Human",
+  "type": "started",
+  "position": 6
+ },
+ {
+  "name": "Done",
+  "type": "completed",
+  "position": 7
+ },
+ {
+  "name": "Canceled",
+  "type": "canceled",
+  "position": 8
+ },
+ {
+  "name": "Duplicate",
+  "type": "canceled",
+  "position": 9
+ }
+]

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+runs/
+*.local.*
+.env*
+tools/package_check.deny.txt
+# the operator's planted review cases and answer key (docs/proxy-measures-spec.md section 4)
+planted/
+# snapshots and outputs made by a run
+snapshot/
+!tests/fixture*/snapshot/
+out/
+outputs/
+report*.md
+metrics*.json
+verdict*.json
+fixture_result*.json

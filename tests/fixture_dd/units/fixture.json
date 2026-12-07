@@ -1,0 +1,145 @@
+{
+ "unit": "FIX",
+ "name": "Fixture unit, deep-dive variant (known-answer test data for the proxy-measures spec DD1 to DD3 on top of METHOD.md v1.2)",
+ "time_zone": "America/New_York (UTC-5 in this window)",
+ "utc_offset_hours": -5,
+ "meeting_windows_local": [["07:55", "08:45"]],
+ "start_date": "2026-01-01",
+ "tracker": "linear",
+ "tracker_team": "FIX",
+ "linear_headers_module": "not used: the fixture snapshot is written by tests/fixture_dd/make_fixture_dd.py, no tracker is read",
+ "id_regex": "FIX-\\d+",
+ "repo": "not used: fixture commits and provenance are literal data in tests/fixture_dd/make_fixture_dd.py",
+ "main_ref": "origin/main",
+ "sessions_root": "not used: fixture turns and turn ends are literal data in tests/fixture_dd/make_fixture_dd.py",
+ "sessions_since": "2026-01-01T00:00:00+00:00",
+ "seats": {
+  "C--fix-build": "Ada (Build)",
+  "C--fix-build-2": "Bea (Build 2)",
+  "C--fix-docs": "Ben (Docs)",
+  "C--fix-ops": "Cy (Ops)"
+ },
+ "stage_map": {
+  "Triage": "backlog",
+  "Backlog": "backlog",
+  "Ready": "ready",
+  "In Progress": "active",
+  "In Review": "review",
+  "Blocked": "blocked",
+  "Needs Human": "human",
+  "Done": "done",
+  "Canceled": "canceled",
+  "Duplicate": "canceled"
+ },
+ "lanes": [
+  "Build",
+  "Docs",
+  "Ops"
+ ],
+ "lane_prefixes": {
+  "build": "Build",
+  "build-2": "Build",
+  "docs": "Docs",
+  "ops": "Ops"
+ },
+ "prefix_seats": {
+  "build": "Ada (Build)",
+  "build-2": "Bea (Build 2)",
+  "docs": "Ben (Docs)",
+  "ops": "Cy (Ops)"
+ },
+ "user_seats": {
+  "Ada (FIX Build)": "Ada (Build)",
+  "Bea (FIX Build 2)": "Bea (Build 2)",
+  "Ben (FIX Docs)": "Ben (Docs)",
+  "Cy (FIX Ops)": "Cy (Ops)"
+ },
+ "seat_lanes": {
+  "Ada (Build)": "Build",
+  "Bea (Build 2)": "Build",
+  "Ben (Docs)": "Docs",
+  "Cy (Ops)": "Ops"
+ },
+ "review_models": {
+  "primary": "fixture-primary-model",
+  "second": "fixture-second-model"
+ },
+ "type_labels": [
+  "Bug",
+  "Feature",
+  "Improvement",
+  "Research",
+  "Decision",
+  "Approval"
+ ],
+ "area_labels_note": "The fixture uses no area labels. Lane labels are Build, Docs and Ops. Issues FIX-12, 26, 29, 36, 40, 41, 42 and 43 have no lane label (lane none). Deep-dive issues FIX-50 to FIX-105 carry the Build or Docs lane label.",
+ "bug_labels": [
+  "Bug"
+ ],
+ "owner_label": "From Owner",
+ "human_users": {
+  "Olive Owner": "owner"
+ },
+ "ignore_paths": [
+  "package-lock.json",
+  "*.lock",
+  "*.min.js",
+  "*.map",
+  "*.png",
+  "*.jpg",
+  "*.jpeg",
+  "*.gif",
+  "*.webp",
+  "*.ico",
+  "*.svg",
+  "*.pdf",
+  "*.woff",
+  "*.woff2",
+  "dist/*",
+  "build/*"
+ ],
+ "secret_paths": [
+  ".env*",
+  "*.pem",
+  "*.key",
+  "*credential*",
+  "*secret*",
+  "*token*",
+  ".dev.vars*"
+ ],
+ "recovery_branch_regex": "backup-",
+ "standing_issues": [
+  "FIX-1"
+ ],
+ "standing_note": "FIX-1 is the Ops upkeep log. FIX-2 is not listed on purpose: it has 53 comments and never reached done, so it must be detected as a probable standing issue. FIX-3 has 50 comments but reached done, so it is not standing.",
+ "machine_line_keywords": [
+  "HEARTBEAT",
+  "CLAIM",
+  "IDLE",
+  "APPROVAL NEEDED",
+  "APPROVAL",
+  "ORDER",
+  "QUESTION",
+  "OBJECTION",
+  "HOLD",
+  "DECIDED",
+  "ROGUE ALERT",
+  "LANE CHECK",
+  "WAKE",
+  "RELEASE"
+ ],
+ "wip_limit": 2,
+ "rule_changes": {
+  "C1": {
+   "at": "2026-01-07T12:00:00Z",
+   "what": "Fixture rule: IDLE lines must list counts and the seat must pull workable items first.",
+   "dd_note": "The proxy-measures spec (DD2) names the real unit's own C1 instant. For this fixture the C1 rule change is this unit's instant, 2026-01-07T12:00:00Z."
+  }
+ },
+ "diff_line_cap": 300,
+ "as_of": "2026-01-10T17:00:00Z",
+ "window_start": "2026-01-05T00:00:00-05:00",
+ "window_end": "2026-01-09T00:00:00-05:00",
+ "seed": 7,
+ "dd_note": "Deep-dive fixture. Seed stays 7 (the fixture's own seed). The spec's example seed belongs to another unit. No expected value here depends on sampling."
+}
