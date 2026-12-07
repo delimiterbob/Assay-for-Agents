@@ -7,7 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
-- Documentation set: concepts, quickstart, trust and validity, providers, case study, FAQ, CONTRIBUTING, SECURITY and CITATION.
+- Documentation set: tutorial, how-to guides, explanations, case study, validation and limitations records, CONTRIBUTING, SECURITY, AGENTS, CODE_OF_CONDUCT and CITATION.
+- GitHub Actions workflow (`.github/workflows/tests.yml`) that runs the known-answer checks, the offline tests and the leak check on every push and pull request, on Python 3.10 and 3.13.
 
 ## [0.3.0] - 2026-12-07
 

@@ -2,7 +2,7 @@
 
 **Is your AI agent team doing well, or struggling? An evaluator that gives an answer you can rerun and check.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3](https://img.shields.io/badge/version-0.3-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![tests](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3](https://img.shields.io/badge/version-0.3-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
 > **Status:** early, and used on one real team so far. The Anthropic provider has run in production. The OpenAI and OpenRouter providers are tested offline only. See [LIMITATIONS.md](LIMITATIONS.md).
 

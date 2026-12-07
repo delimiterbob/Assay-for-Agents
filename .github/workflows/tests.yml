@@ -1,0 +1,52 @@
+# Runs the offline checks on every push and pull request.
+# No API keys, no network calls to model providers, no cost.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Known answers, base and current measures (1,782 values)
+        run: |
+          out="$RUNNER_TEMP/assay"
+          mkdir -p "$out"
+          python -E -s assay/fixture_check_v13.py . "$out/v13.json" "$out/scratch" | tee "$out/v13.log"
+          tail -n 1 "$out/v13.log" | grep -q "failed 0"
+
+      - name: Known answers, proxy measures (325 values)
+        run: |
+          out="$RUNNER_TEMP/assay"
+          python -E -s assay/fixture_check_dd_v13.py . "$out/dd.json" | tee "$out/dd.log"
+          tail -n 1 "$out/dd.log" | grep -q "dd total 325 of 325 pass"
+
+      - name: Offline review stage, example judges
+        run: python -E -s tests/run_offline_stage3.py --out "$RUNNER_TEMP/offline"
+
+      - name: Offline review stage, mixed judges
+        run: python -E -s tests/run_offline_stage3.py --out "$RUNNER_TEMP/offline_mixed" --mixed
+
+      - name: OpenRouter adapter against a simulated OpenRouter
+        run: python -E -s tests/run_offline_openrouter.py --out "$RUNNER_TEMP/openrouter"
+
+      - name: Leak check (built-in patterns; the private deny list stays local)
+        run: |
+          python -E -s tools/package_check.py | tee "$RUNNER_TEMP/leak.log"
+          grep -q "package: 0 finding" "$RUNNER_TEMP/leak.log"
