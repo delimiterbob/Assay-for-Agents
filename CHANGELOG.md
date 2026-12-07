@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-07
+
+Method v1.4, unchanged.
+
+### Changed
+- Each request's answer schema now lists that request's own case IDs (issue IDs for calibration) as an enum on each answer's `case` field, in the order sent. In a live OpenRouter test, a Gemini judge labeled its answers "Case B001" instead of "B001". Collect refused them, as it should, but the cases went unreviewed. With the enum, a provider that enforces the schema can't return a wrong label.
+- Request schemas differ from 0.3.1 for every provider, in the `case` field only. Prompts are unchanged. A resend cuts the enum to the cases it resends.
+
+### Unchanged
+- Collect still logs an answer for an unexpected or repeated case, and a case with no answer, as problems, and never repairs a label. OpenRouter answers are still checked against the schema, which now includes the enum.
+- Request files saved by earlier versions have no enum. They collect, retry and resend exactly as they were built. Nothing rebuilds them.
+
+### Tested live
+- On OpenRouter with GPT and Gemini, on the invented fixture team: 14 of 14 requests answered, 0 problems, every case label correct.
+
+### Documented
+- The `reasoning` `max_tokens` cap is a target, not a hard limit. Gemini once used 23,945 reasoning tokens against a 16,000 cap, and still finished.
+
+### Tests
+- `tests/run_offline_stage3.py` and `tests/run_offline_openrouter.py` check the enum on every built request, that an answer labeled "Case <id>" is refused and never repaired, that the fake provider's placeholders name the right cases, and that a 0.3.1 run resends its saved schemas unchanged.
+
 ## [0.3.1] - 2026-12-07
 
 Method v1.4, unchanged. Fixes from a live OpenRouter test on the invented fixture team, in sync and batch mode with Anthropic, OpenAI and Google models.

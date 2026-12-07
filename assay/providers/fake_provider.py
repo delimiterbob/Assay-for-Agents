@@ -29,11 +29,22 @@ def _h(*parts):
 
 
 def placeholder(schema, key, cases=()):
-    """A schema-valid answer, the same every time for the same schema, key and cases."""
-    return _gen(schema, key, "$", list(cases), None)
+    """A schema-valid answer, the same every time for the same schema, key and cases. With no cases given, the
+    cases are the answer schema's own case enum (0.3.2 on), so each answer still names its case, not a hashed pick."""
+    cases = list(cases) or _case_enum(schema)
+    return _gen(schema, key, "$", cases, None)
+
+
+def _case_enum(schema):
+    try:
+        return [c for c in schema["properties"]["answers"]["items"]["properties"]["case"]["enum"] if c is not None]
+    except (KeyError, TypeError):
+        return []
 
 
 def _gen(s, key, path, cases, case):
+    # An answer's "case" is filled with its case ID by name (the object branch below), never by the enum branch:
+    # from 0.3.2 the case property is itself an enum of the request's case IDs.
     if "anyOf" in s:
         opts = [x for x in s["anyOf"] if x.get("type") != "null"] or s["anyOf"]
         return _gen(opts[0], key, path, cases, case)

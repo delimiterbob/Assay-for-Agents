@@ -269,14 +269,36 @@ GAMING_SCHEMA = obj({"by_test": arr(obj({"test": S("string"), "ways_to_game": ar
                      "summary": S("string")})
 
 
-def answers_schema(kind, dd=None):
+def answers_schema(kind, ids, dd=None):
+    """The answer schema of one request. `ids` are the request's own case IDs (issue IDs for calibration): each
+    answer's "case" is an enum of exactly these, in this order, so a provider that enforces the schema cannot
+    return a label the request did not send (0.3.2). The shared ITEM schemas are copied, never changed."""
+    ids = list(ids)
+    if not ids:
+        raise ValueError("answers_schema needs the request's case IDs")
     if kind in ("dd_primary", "dd_second"):
-        item = obj({"case": S("string"), "verdict": enum(DD_VERDICTS[dd]), "reason": S("string")})
-    elif kind == "second":
-        item = ITEM["review"]
+        item = obj({"case": enum(ids), "verdict": enum(DD_VERDICTS[dd]), "reason": S("string")})
     else:
-        item = ITEM[kind]
+        base = ITEM["review" if kind == "second" else kind]
+        item = dict(base, properties=dict(base["properties"], case=enum(ids)), required=list(base["required"]))
     return obj({"answers": arr(item)})
+
+
+def narrow_case_enum(schema, ids):
+    """A resend's schema. A schema built by 0.3.2 or later lists its case IDs as an enum: return a copy with the
+    enum cut to `ids`. A schema saved by an earlier version has no enum: return it unchanged, so an old run
+    resends exactly what it built."""
+    try:
+        answers = schema["properties"]["answers"]
+        item = answers["items"]
+        case = item["properties"]["case"]
+    except (KeyError, TypeError):
+        return schema
+    if "enum" not in case:
+        return schema
+    keep = [c for c in case["enum"] if c in set(ids)]
+    item = dict(item, properties=dict(item["properties"], case=dict(case, enum=keep)))
+    return dict(schema, properties=dict(schema["properties"], answers=dict(answers, items=item)))
 
 
 # ---------------------------------------------------------------- helpers
@@ -461,14 +483,14 @@ def build_main(cx, record_order=True):
     Sm = cx.sample()
     R = []
     for b, ids in sorted(Sm["batches_first"].items()):
-        R.append(req("rev-" + b, "review", cx.judges["primary"], ids, REVIEW, answers_schema("review"),
+        R.append(req("rev-" + b, "review", cx.judges["primary"], ids, REVIEW, answers_schema("review", ids),
                      joined([cx.case(c) for c in ids]), batch=b))
     for b, ids in sorted(Sm["batches_second"].items()):
-        R.append(req("sec-" + b, "second", cx.judges["second"], ids, REVIEW, answers_schema("second"),
+        R.append(req("sec-" + b, "second", cx.judges["second"], ids, REVIEW, answers_schema("second", ids),
                      joined([cx.case(c) for c in ids]), batch=b))
     cal = calibration_sections(cx)
     for n, ids in enumerate(chunks(Sm["calibration_extra"]), 1):
-        R.append(req("cal-%02d" % n, "calibration", cx.judges["primary"], ids, CALIBRATION, answers_schema("calibration"),
+        R.append(req("cal-%02d" % n, "calibration", cx.judges["primary"], ids, CALIBRATION, answers_schema("calibration", ids),
                      joined([cal[c] for c in ids], "issue")))
     R += build_dd_main(cx)
     if record_order:
@@ -524,11 +546,11 @@ def build_dd_main(cx):
         q = ix["queues"][dd]
         for k, ch in enumerate(chunks(q), 1):
             R.append(req("ddp-%s-%02d" % (dd, k), "dd_primary", cx.judges["primary"], ch, dd_rubric(cx, dd),
-                         answers_schema("dd_primary", dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
+                         answers_schema("dd_primary", ch, dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
         sec = [c for c in q if ix["cases"][c]["second"]]
         for k, ch in enumerate(chunks(sec), 1):
             R.append(req("dds-%s-%02d" % (dd, k), "dd_second", cx.judges["second"], ch, dd_rubric(cx, dd),
-                         answers_schema("dd_second", dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
+                         answers_schema("dd_second", ch, dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
     return R
 
 
@@ -559,7 +581,7 @@ def build_adv(cx, drop=0, worst_case=False):
     elig = elig[:len(elig) - drop] if drop else elig
     R = []
     for n, ids in enumerate(chunks(elig), 1):
-        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor"),
+        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor", ids),
                      joined([cx.case(c) for c in ids]), batch="p%02d" % n))
     R += build_dd_skeptic(cx, worst_case)
     R += build_naming(cx, stand_in=worst_case)
@@ -585,7 +607,7 @@ def build_naming(cx, stand_in=False):
         rv = {"summary": "x " * 300, "evidence": [{"ref": "x", "why": "x " * 100}] * 5} if stand_in else first.get(c)
         if not rv:
             continue
-        R.append(req("nam-n%02d" % n, "naming", cx.judges["primary"], [c], NAMING, answers_schema("naming"),
+        R.append(req("nam-n%02d" % n, "naming", cx.judges["primary"], [c], NAMING, answers_schema("naming", [c]),
                      naming_text(c, ev[c]["description"], rv), batch="n%02d" % n))
     return R
 
@@ -600,7 +622,7 @@ def build_dd_skeptic(cx, worst_case=False):
     for k, ch in enumerate(chunks(yes), 1):
         texts = [cx.dd_case(r["case"]) + "\n\nReviewer's answer: yes.\nReviewer's reason: " + r["reason"] for r in ch]
         R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.judges["primary"], [r["case"] for r in ch], DD_SKEPTIC,
-                     answers_schema("dd_skeptic"), joined(texts), deep_dive="DD3"))
+                     answers_schema("dd_skeptic", [r["case"] for r in ch]), joined(texts), deep_dive="DD3"))
     return R
 
 
@@ -631,7 +653,7 @@ def build_judge(cx, worst_case=False):
             texts.append(cx.case(c) + "\n\n### First review\n\n```json\n%s\n```\n\n### Prosecution\n\n```json\n%s\n```" % (
                 json.dumps(review_for_judge(first[c]), indent=1, ensure_ascii=False),
                 json.dumps(pr, indent=1, ensure_ascii=False)))
-        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ch, JUDGE, answers_schema("judge"), joined(texts),
+        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ch, JUDGE, answers_schema("judge", ch), joined(texts),
                      batch="j%02d" % n))
     return R
 
@@ -733,7 +755,8 @@ def build_retry(cx, of):
                 R.append(dict(r, custom_id=r["custom_id"] + "r", retry_of=r["custom_id"]))
                 continue
             sub = rebuild_user(cx, r, ids)
-            R.append(dict(r, custom_id=r["custom_id"] + "r", cases=ids, user=sub, retry_of=r["custom_id"]))
+            R.append(dict(r, custom_id=r["custom_id"] + "r", cases=ids, user=sub,
+                          schema=narrow_case_enum(r["schema"], ids), retry_of=r["custom_id"]))
     return R
 
 
@@ -872,13 +895,13 @@ def worst_case_rows(clients, cx):
     ctl = [cid for cid in Sm["first_order"] if cid in set(Sm["control"])]
     R = []
     for n, ids in enumerate(chunks(ctl), 1):
-        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor"),
+        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor", ids),
                      joined([cx.case(x) for x in ids])))
-        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ids, JUDGE, answers_schema("judge"),
+        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ids, JUDGE, answers_schema("judge", ids),
                      joined([cx.case(x) + "\n\n" + stand + "\n\n" + stand for x in ids])))
     q = cx.dd_index()["queues"]["DD3"]
     for k, ch in enumerate(chunks(q), 1):
-        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.judges["primary"], ch, DD_SKEPTIC, answers_schema("dd_skeptic"),
+        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.judges["primary"], ch, DD_SKEPTIC, answers_schema("dd_skeptic", ch),
                      joined([cx.dd_case(x) + "\n\n" + stand for x in ch])))
     R += build_naming(cx, stand_in=True)
     rows = count_rows(cx, clients, R)

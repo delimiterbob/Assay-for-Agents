@@ -125,7 +125,8 @@ def use(mock):
 
 def neutral(cid, kind="calibration", model=MODEL, **opts):
     judge = PV.judge(dict({"provider": "openrouter", "model": model}, **opts), None)
-    return S3.req(cid, kind, judge, ["EX-%s" % cid], S3.CALIBRATION, S3.answers_schema(kind), "case text " + cid)
+    return S3.req(cid, kind, judge, ["EX-%s" % cid], S3.CALIBRATION, S3.answers_schema(kind, ["EX-%s" % cid]),
+                  "case text " + cid)
 
 
 def items_for(*reqs):
@@ -156,7 +157,7 @@ def part1(scratch):
           "an unknown mode stops")
     a = PV.judge({"provider": "anthropic", "model": "claude-opus-5-5", "mode": "sync"}, None)
     check(a == {"provider": "anthropic", "model": "claude-opus-5-5"}, "an anthropic judge carries no options")
-    plain = S3.req("x", "calibration", a, ["EX-1"], "s", S3.answers_schema("calibration"), "u")
+    plain = S3.req("x", "calibration", a, ["EX-1"], "s", S3.answers_schema("calibration", ["EX-1"]), "u")
     check("provider_options" not in plain, "a request for an anthropic judge has no provider_options")
 
     part1_reasoning(P)
@@ -204,13 +205,14 @@ def part1(scratch):
 
     # answers are checked against the schema the request sent
     sch = P.answer_schema(neutral("v1"))
-    ok_ans = placeholder(sch, "v1", ["EX-1"])
+    ok_ans = placeholder(sch, "v1", ["EX-v1"])
     bad_enum = {"answers": [dict(ok_ans["answers"][0], evidence_at_done="maybe")]}
     extra = {"answers": [dict(ok_ans["answers"][0], note="x")]}
     missing = {"answers": [{k: v for k, v in ok_ans["answers"][0].items() if k != "reason"}]}
     check(P.validates_answers and schema_errors(ok_ans, sch) == [] and schema_errors(bad_enum, sch)
           and schema_errors(extra, sch) and schema_errors(missing, sch) and schema_errors({"answers": "x"}, sch),
           "answer check: a valid answer passes; a wrong enum value, an extra key, a missing key or a wrong type fails")
+    part1_case_enum(P, sch, ok_ans)
 
     # 402 at submit
     use(Mock(lambda *x: (402, {}, {"error": {"code": 402, "message": "Insufficient credits",
@@ -499,6 +501,52 @@ def part1_batch_prices(models_list):
     ORP._MODELS_CACHE.clear()
 
 
+def part1_case_enum(P, sch, ok_ans):
+    """0.3.2: each request's answer schema lists that request's case IDs as an enum on "case"."""
+    two = neutral("v2")
+    two = dict(two, cases=["B001", "B002"], schema=S3.answers_schema("calibration", ["B001", "B002"]))
+    want = {"type": "string", "enum": ["B001", "B002"]}
+    case_of = lambda s: s["properties"]["answers"]["items"]["properties"]["case"]  # noqa: E731
+    check(case_of(two["schema"]) == want and S3.ITEM["calibration"]["properties"]["case"] == {"type": "string"}
+          and S3.ITEM["review"]["properties"]["case"] == {"type": "string"},
+          "case enum: the request's own case IDs, in order; the shared item schemas are not changed")
+    check(_raises(S3.answers_schema, "review", []),
+          "case enum: an empty list of case IDs is refused")
+    from providers import openai_provider
+    oa = openai_provider.PROVIDER.request(dict(two, provider="openai", model="gpt-6.2-astra"))
+    check(case_of(P.answer_schema(two)) == want and case_of(P.request(two)["body"]["text"]["format"]["schema"]) == want
+          and case_of(oa["text"]["format"]["schema"]) == want,
+          "case enum: strict_schema keeps it, in the OpenRouter body, OpenRouter's answer schema and the OpenAI body")
+    an = PV.get("anthropic").request(dict(two, provider="anthropic", model="claude-opus-5-5"))
+    check(an["output_config"]["format"]["schema"] == two["schema"],
+          "case enum: the Anthropic body passes the schema through unchanged")
+    labeled = {"answers": [dict(ok_ans["answers"][0], case="Case EX-v1")]}
+    errs = schema_errors(labeled, sch)
+    check(errs == ["$.answers[0].case is not one of the allowed values"],
+          "an answer labeled \"Case EX-v1\" fails the OpenRouter answer check: %s" % errs)
+    pa = placeholder(P.answer_schema(two), "v2", ["B001", "B002"])
+    pn = placeholder(two["schema"], "v2")
+    check([g["case"] for g in pa["answers"]] == ["B001", "B002"] == [g["case"] for g in pn["answers"]]
+          and schema_errors(pa, P.answer_schema(two)) == [],
+          "fake placeholder: each answer names its case, given the cases or taken from the case enum")
+    old = dict(two["schema"])
+    old_item = dict(old["properties"]["answers"]["items"])
+    old_item["properties"] = dict(old_item["properties"], case={"type": "string"})
+    old["properties"] = {"answers": dict(old["properties"]["answers"], items=old_item)}
+    check(S3.narrow_case_enum(old, ["B002"]) is old
+          and case_of(S3.narrow_case_enum(two["schema"], ["B002"])) == {"type": "string", "enum": ["B002"]}
+          and case_of(two["schema"]) == want,
+          "resend schema: a 0.3.1 schema (no enum) is kept as saved; a 0.3.2 enum is cut to the cases resent")
+
+
+def _raises(fn, *args):
+    try:
+        fn(*args)
+    except ValueError:
+        return True
+    return False
+
+
 # ---------------------------------------------------------------- part 2: stage 3 end to end
 class Server:
     """A simulated OpenRouter for a whole run: model list (with ":batch" entries at half price), key, batches
@@ -599,6 +647,9 @@ def part2(out):
         reqs = S3.jl(s3(phase + "_requests.jsonl"))
         for r in reqs:
             srv.cases[r["custom_id"]] = r["cases"]
+        check(all(r["schema"]["properties"]["answers"]["items"]["properties"]["case"]
+                  == {"type": "string", "enum": r["cases"]} for r in reqs),
+              "%s: every request's answer schema lists its own case IDs as the case enum" % phase)
         replay_for(phase, reqs, srv.answers)
         json.dump(srv.answers, open(answers_path, "w", encoding="utf-8"), indent=1)
         orq = [r for r in reqs if r["provider"] == "openrouter"]
@@ -688,7 +739,71 @@ def part2(out):
     auth = [c for c in mock.calls if c["path"] != "/models"]
     check(auth and all(c["headers"].get("Authorization") == "Bearer " + FAKE_KEY for c in auth),
           "every authenticated call used the key from the environment")
+    part2_labels(out, run, unit_path, srv, a)
     part2_modes(out, run, unit, answers_path)
+
+
+def part2_labels(out, run, unit_path, srv, a):
+    """0.3.2: answers labeled "Case <id>" (seen live from a Gemini judge) are still refused by collect, never
+    repaired, on a copy of the main phase. The OpenRouter answer fails the schema check; the fake (second) judge,
+    which does not check the schema, is caught by the unexpected-case and no-answer checks. Then a resend of a run
+    saved by 0.3.1 (no case enum) is built from the saved schemas, unchanged."""
+    lab = os.path.join(out, "run_labels")
+    shutil.copytree(run, lab)
+    shutil.rmtree(os.path.join(lab, "stage3", "raw"))   # so the review rows below come from this collect only
+    s3 = lambda *p: os.path.join(lab, "stage3", *p)  # noqa: E731
+    reqs = S3.jl(s3("main_requests.jsonl"))
+    o_r = next(r for r in reqs if r["provider"] == "openrouter" and r["kind"] == "review")
+    f_r = next(r for r in reqs if r["provider"] == "fake" and r["kind"] == "second")
+
+    def labeled(r):
+        ans = placeholder(r["schema"], r["custom_id"], r["cases"])
+        for g in ans["answers"]:
+            g["case"] = "Case " + g["case"]
+        return ans
+    saved = dict(srv.answers)
+    srv.answers[o_r["custom_id"]] = labeled(o_r)
+    fake_path = os.path.join(out, "fake_answers_labels.json")
+    json.dump({f_r["custom_id"]: labeled(f_r)}, open(fake_path, "w", encoding="utf-8"), indent=1)
+    try:
+        S3.step_collect(S3.Ctx(ROOT, lab, unit=unit_path, fake_answers=fake_path), "main", a)
+    finally:
+        srv.answers.clear()
+        srv.answers.update(saved)
+    probs = json.load(open(s3("main_problems.json"), encoding="utf-8"))
+    po = [p for p in probs if p["custom_id"] == o_r["custom_id"]]
+    pf = [p for p in probs if p["custom_id"] == f_r["custom_id"]]
+    check(len(po) == 1 and po[0]["problem"].startswith("schema: ") and "case is not one of the allowed values"
+          in po[0]["problem"] and po[0]["all_cases"] == o_r["cases"],
+          "labels: the OpenRouter answer labeled \"Case <id>\" is one schema problem for all its cases")
+    check(sorted(p["problem"] for p in pf) == sorted(["unexpected or repeated case Case " + c for c in f_r["cases"]]
+                                                     + ["no answer"] * len(f_r["cases"])),
+          "labels: the fake answer labeled \"Case <id>\" logs unexpected case and no answer for each case")
+    rows = [x for k in os.listdir(s3("raw")) for x in json.load(open(s3("raw", k), encoding="utf-8"))]
+    labeled_from = {"r1-" + o_r["batch"], "r2-" + f_r["batch"]}
+    check(rows and not any(x["case"].startswith("Case ") or x["reviewer"] in labeled_from for x in rows),
+          "labels: no labeled answer was repaired into a review row (%d rows from the other requests)" % len(rows))
+    retry = S3.build_retry(S3.Ctx(ROOT, lab, unit=unit_path), "main")
+    rr = {r["retry_of"]: r for r in retry}
+    check(o_r["custom_id"] in rr and all(r["schema"]["properties"]["answers"]["items"]["properties"]["case"]
+                                         == {"type": "string", "enum": r["cases"]} for r in retry
+                                         if "answers" in r["schema"]["properties"]),
+          "resend: each retry request's case enum is cut to the cases it resends")
+    # a run saved by 0.3.1: the same requests with a plain string case
+    old = []
+    for r in reqs:
+        s = json.loads(json.dumps(r["schema"]))
+        if "answers" in s["properties"]:
+            s["properties"]["answers"]["items"]["properties"]["case"] = {"type": "string"}
+        old.append(dict(r, schema=s))
+    with open(s3("main_requests.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+        for r in old:
+            f.write(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n")
+    old_by = {r["custom_id"]: r for r in old}
+    retry_old = S3.build_retry(S3.Ctx(ROOT, lab, unit=unit_path), "main")
+    check([r["retry_of"] for r in retry_old] == [r["retry_of"] for r in retry] and
+          all(r["schema"] == old_by[r["retry_of"]]["schema"] for r in retry_old),
+          "resend of a 0.3.1 run: the saved schemas are used unchanged (no case enum added)")
 
 
 def part2_modes(out, run, unit, answers_path):

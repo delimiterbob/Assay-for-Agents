@@ -26,6 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "assay"))
+from providers.base import schema_errors  # noqa: E402
 from providers.fake_provider import placeholder  # noqa: E402
 from stage3_api import free_commit_gb, MIN_FREE_COMMIT_GB  # noqa: E402
 
@@ -52,6 +53,32 @@ def py(*args):
 
 def jl(path):
     return [json.loads(x) for x in open(path, encoding="utf-8") if x.strip()] if os.path.exists(path) else []
+
+
+def case_enum_misses(reqs):
+    """0.3.2: the custom_ids of requests with an answers list whose "case" property is not an enum equal to the
+    request's own cases, in order."""
+    bad = []
+    for r in reqs:
+        props = r["schema"].get("properties") or {}
+        if "answers" in props and props["answers"]["items"]["properties"]["case"] != {"type": "string",
+                                                                                      "enum": r["cases"]}:
+            bad.append(r["custom_id"])
+    return bad
+
+
+def placeholder_misses(reqs):
+    """The custom_ids whose fake placeholder answer (given the cases, or not) does not name exactly the request's
+    cases in order, or breaks the request's schema."""
+    bad = []
+    for r in reqs:
+        if "answers" not in (r["schema"].get("properties") or {}):
+            continue
+        for ans in (placeholder(r["schema"], r["custom_id"], r["cases"]), placeholder(r["schema"], r["custom_id"])):
+            if [g["case"] for g in ans["answers"]] != r["cases"] or schema_errors(ans, r["schema"]):
+                bad.append(r["custom_id"])
+                break
+    return bad
 
 
 def replay_for(phase, reqs, answers):
@@ -113,6 +140,13 @@ def main():
     for phase in ("main", "adv", "judge"):
         py(*(base + ["--phase", phase, "--step", "build"]))
         reqs = jl(s3(phase + "_requests.jsonl"))
+        miss = case_enum_misses(reqs)
+        check(not miss and any("answers" in r["schema"]["properties"] for r in reqs),
+              "%s: every request's answer schema lists its own case IDs as the case enum%s"
+              % (phase, (": " + ", ".join(miss)) if miss else ""))
+        miss = placeholder_misses(reqs)
+        check(not miss, "%s: the fake provider's placeholder answers name each request's cases, in order%s"
+              % (phase, (": " + ", ".join(miss)) if miss else ""))
         replay_for(phase, reqs, answers)
         json.dump(answers, open(answers_path, "w", encoding="utf-8"), indent=1)
         fa = ["--fake-answers", answers_path]

@@ -21,6 +21,7 @@ A result is only as good as its weakest check. Read the open entries before you 
 | 0.3 | **OpenRouter batches keep prompts for 30 days** and can't use zero data retention. | Team data sits with the provider for 30 days. | Use `"mode": "sync", "zdr": true` for sensitive data, at full price. |
 | 0.3.1 | **Some models can spend the whole output budget on reasoning** at high effort. In the live test, a Gemini model did so in 4 of 6 requests. | The answer is cut off and still billed (about $0.65 each in the test), and its cases have no review. | The per-judge `reasoning` option, for example `{"max_tokens": 16000}`, leaves room for the answer. A cut-off is logged as a problem and is never answered by another model. |
 | 0.3.1 | **OpenRouter's reported cost can differ from list price.** For OpenAI models it ran 0 to 9% above list price in the live test, for reasons not known. | The computed cost can understate the bill. | The reported cost is the authority. The spend cap uses the higher of the computed and reported cost on each row. |
+| 0.3.2 | **Not yet run live on the Anthropic or OpenAI APIs with a per-request case enum.** It ran live on OpenRouter with GPT and Gemini on Dec 7, 2026: 14 of 14 answered, every case label correct. | An API could reject the schema or ignore the enum. | Collect still refuses an unexpected case and logs a missing one. |
 
 ## Mitigated or fixed
 
