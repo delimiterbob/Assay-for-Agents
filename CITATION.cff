@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Assay for Agents, please cite it as below."
+title: "Assay for Agents: a work evaluator for AI agent teams"
+type: software
+authors:
+  - name: "The Assay for Agents contributors"
+version: "0.3.0"
+date-released: "2026-12-07"
+license: MIT
+repository-code: "https://github.com/delimiterbob/Assay-for-Agents"
+abstract: >-
+  An evaluator that tests whether a team of AI agents is struggling. It reads a
+  frozen snapshot of the team's tracker, git history and session logs. Code
+  computes pre-registered measures and the verdict. Model judges review sampled
+  cases, and are checked by planted known failures, a second judge from another
+  model family, prosecutors and skeptics.
+keywords:
+  - AI agents
+  - evaluation
+  - LLM-as-judge
+  - multi-agent systems
+  - pre-registration
