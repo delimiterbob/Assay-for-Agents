@@ -79,12 +79,16 @@ def main(root, unit, rd, proven):
         "seed": cfg["seed"],
         "window": [cfg["window_start"], cfg["window_end"]],
         "as_of": cfg["as_of"],
-        "review_models": dict(PV.judges(cfg), method_deviation=(cfg.get("review_models") or {}).get("note")),
+        "review_models": dict({k: PV.as_recorded(j) for k, j in PV.judges(cfg).items()},
+                              method_deviation=(cfg.get("review_models") or {}).get("note")),
         "stage2_runs": s2,
         "api": {"price_basis_usd_per_1M": {"%s/%s" % k: [v["input_per_1M"], v["output_per_1M"], v["batch_discount"]]
                                            for k, v in sorted(prices.items())},
                 "openrouter_prices_fetched_at": orp.get("fetched_at"),
-                "price_basis_columns": ["input", "output", "batch multiplier"], "by_model": by_model,
+                "price_basis_columns": ["input", "output", "batch multiplier"],
+                "price_basis_note": "An OpenRouter judge in sync mode pays the list price (multiplier 1.0), whatever "
+                                    "its row's batch multiplier; review_models gives each judge's mode.",
+                "by_model": by_model,
                 "total_cost_usd": PV.cost_totals(usage)["total_cost_usd"],
                 "cost_totals": PV.cost_totals(usage),
                 "total_input_tokens": sum(u["input_tokens"] for u in usage),

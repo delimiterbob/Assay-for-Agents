@@ -29,7 +29,7 @@ def main():
     run, root = a.run, a.root
     docs = os.path.join(root, "docs")
     cfg = json.load(open(a.unit, encoding="utf-8"))
-    judges = PV.judges(cfg)   # provider and model per judge (METHOD 7.4, 7.9)
+    judges = {k: PV.as_recorded(j) for k, j in PV.judges(cfg).items()}   # provider, model, options (METHOD 7.4, 7.9)
     use = [json.loads(l) for l in open(os.path.join(run, "stage3", "api_usage.jsonl"), encoding="utf-8")]
     by_model = {}
     for u in use:
@@ -64,9 +64,9 @@ def main():
         "models": {"primary": judges["primary"], "second": judges["second"], "skeptic": judges["primary"],
                    "settings": "effort high, structured JSON output, max output 32000 tokens, the provider's batch API "
                                "(anthropic: adaptive thinking, Message Batches; openai: reasoning effort, strict "
-                               "json_schema, Batch API on /v1/responses; openrouter: reasoning effort, strict "
-                               "json_schema, require_parameters, its batch API on /v1/responses or sync requests "
-                               "per the judge's mode)"},
+                               "json_schema, Batch API on /v1/responses; openrouter: the judge's reasoning option, effort "
+                               "high by default, strict json_schema, require_parameters, its batch API on "
+                               "/v1/responses or sync requests per the judge's mode)"},
         "started_at": a.started, "ended_at": a.ended,
         "api": {"by_model": by_model, "requests": len(use),
                 "input_tokens": sum(u["input_tokens"] for u in use), "output_tokens": sum(u["output_tokens"] for u in use),

@@ -1,18 +1,21 @@
 """OpenRouter: its documented REST API on /api/v1, through Python's standard library (urllib.request).
 
-Built from OpenRouter's API docs (read 2026-12-07). NOT YET RUN AGAINST THE LIVE API. Every detail the docs did not
-state, or stated two ways, is marked "unverified" in a comment, and the code takes the cautious path.
+Built from OpenRouter's API docs (read 2026-12-07), then run against the live API on 2026-12-07 in sync and batch
+mode with Anthropic, OpenAI and Google models on the fixture team. Each detail that run settled is marked
+"confirmed live 2026-12-07" with what was seen. Every detail still open is marked "unverified", and the code takes the
+cautious path.
 
 Why not an SDK: the OpenAI SDK cannot send OpenRouter's batch body (JSON with the requests inline, not an uploaded
 JSONL file), and no other SDK is assumed installed. All HTTP goes through one small transport function
 (CONFIG["transport"]), so tests replace it and never touch the network.
 
 - Requests: a Responses API body built as in openai_provider.py: instructions, input, text.format json_schema strict
-  (the same strict_schema conversion, imported), reasoning effort "high", max_output_tokens, and a provider object
-  {require_parameters: true, data_collection: "deny"} (plus zdr: true when the judge config asks for it). No
-  `models` array, so OpenRouter never falls back to another model.
+  (the same strict_schema conversion, imported), reasoning (effort "high" unless the judge sets its own),
+  max_output_tokens, and a provider object {require_parameters: true, data_collection: "deny"} (plus zdr: true when
+  the judge config asks for it). No `models` array, so OpenRouter never falls back to another model.
 - Judge options (unit config, per judge): mode "batch" (default) or "sync", zdr (default false), data_collection
-  (default "deny"). zdr with batch stops the run: OpenRouter batches cannot use zero data retention.
+  (default "deny"), and reasoning, {"effort": ...} or {"max_tokens": N} (default {"effort": "high"}). zdr with batch
+  stops the run: OpenRouter batches cannot use zero data retention.
 - Batch: POST /batches with {endpoint, model, completion_window, requests}, in that key order. One model per batch.
   Poll GET /batches/{id}; results GET /batches/{id}/results, paged with the cursor until has_more is false.
 - Sync: each request is sent to POST /responses in the foreground, one at a time, with retries on 429, 502, 503 and
@@ -20,10 +23,15 @@ JSONL file), and no other SDK is assumed installed. All HTTP goes through one sm
   for a batch.
 - Token count: no endpoint, so a chars/4 estimate times 1.15, marked "estimated".
 - Prices: assay/prices.json if it has the model, else OpenRouter's model list (fetch_prices), saved by the dry run.
+  The list price and, from the model's ":batch" entry, the batch price. stage3_api.py prices a sync judge at the list
+  price and a batch judge at the batch price.
+- Reported cost: a sync answer carries usage.cost. A batch's cost is only on the batch object, so results() reads it
+  once and shares it across the batch's answers by their list-price cost.
 
 Credentials: OPENROUTER_API_KEY, read from the environment only to build the Authorization header of each call.
 The key and the header are never printed, logged, saved or put in an error message.
 """
+import decimal
 import hashlib
 import json
 import math
@@ -38,7 +46,7 @@ from .base import Provider, chars_estimate, result
 from .openai_provider import strict_schema
 
 BASE_URL = "https://openrouter.ai/api/v1"
-# unverified: the docs use OPENROUTER_API_KEY in every example but never call it the standard name
+# confirmed live 2026-12-07: a key in OPENROUTER_API_KEY authenticated every call (GET /key, sync and batch)
 KEY_ENV = "OPENROUTER_API_KEY"
 TITLE = "Assay for Agents"
 # unverified: the stability label of OpenRouter's Responses API (beta or not) is not stated
@@ -53,11 +61,20 @@ TRANSIENT_402 = "openrouter_in_flight_budget"
 MAX_RETRY_AFTER_S = 600   # a longer Retry-After is cut to this
 RESULTS_PAGE = 1000       # the documented maximum page size
 TOKEN_MARGIN = 1.15       # safety margin on the chars/4 token estimate
-BATCH_MULTIPLIER = 1.0    # the batch price is not in the model list, so no discount is assumed (errs high)
+BATCH_MULTIPLIER = 1.0    # used only when the model list has no "<model>:batch" entry (errs high)
+# confirmed live 2026-12-07: the model list has "<model>:batch" entries at half the list price, and each batch cost
+# exactly 50% of list price on its total tokens
+BATCH_SUFFIX = ":batch"
+BATCH_COST_BASIS = "batch total, shared by tokens"
 SYNC_PREFIX = "orsync_"
 MODES = ("batch", "sync")
 DATA_COLLECTION = ("deny", "allow")
 OPTION_DEFAULTS = {"mode": "batch", "zdr": False, "data_collection": "deny"}
+# The reasoning option. Not in OPTION_DEFAULTS: a judge that does not set it carries no "reasoning" option, so its
+# requests stay as they were, and request() sends the default.
+REASONING_DEFAULT = {"effort": "high"}
+EFFORTS = ("max", "xhigh", "high", "medium", "low", "minimal", "none")
+MIN_REASONING_TOKENS = 1024
 ZDR_BATCH_STOP = ("OpenRouter batches cannot use zero data retention and keep prompts for 30 days: set "
                   "\"mode\": \"sync\" to use \"zdr\": true, or drop zdr")
 
@@ -93,9 +110,10 @@ def _sleep(s):
     time.sleep(s)
 
 
-# stage3_api.py sets store_dir; tests replace transport and sleep
+# stage3_api.py sets store_dir and list_price (model -> (input $/1M, output $/1M) at the list price, the weights for
+# sharing a batch's cost; without it the shares go by tokens alone); tests replace transport and sleep
 CONFIG = {"transport": urllib_transport, "sleep": _sleep, "store_dir": None, "pause_s": SYNC_PAUSE_S,
-          "base_url": BASE_URL}
+          "base_url": BASE_URL, "list_price": None}
 
 
 def _path_of(url):
@@ -112,8 +130,8 @@ def safe(text, n=300):
 
 
 def options(model, value):
-    """The OpenRouter judge options from a review_models entry, with defaults. Stops on a bad value, and on zdr with
-    batch mode."""
+    """The OpenRouter judge options from a review_models entry, with defaults (reasoning only when set). Stops on a
+    bad value, and on zdr with batch mode."""
     value = value if isinstance(value, dict) else {}
     out = {}
     mode = value.get("mode", OPTION_DEFAULTS["mode"])
@@ -128,13 +146,42 @@ def options(model, value):
     if zdr and mode == "batch":
         raise SystemExit("review model openrouter/%s: %s" % (model, ZDR_BATCH_STOP))
     out.update(mode=mode, zdr=zdr, data_collection=dc)
+    if value.get("reasoning") is not None:   # only when set, so a default judge's requests are unchanged
+        out["reasoning"] = reasoning_option(model, value["reasoning"])
     return out
+
+
+def reasoning_option(model, value):
+    """The judge's reasoning option, checked: {"effort": one of EFFORTS} or {"max_tokens": an integer of at least
+    MIN_REASONING_TOKENS}, exactly one of the two keys. OpenRouter takes effort or max_tokens, never both."""
+    where = "review model openrouter/%s: reasoning" % model
+    if not isinstance(value, dict) or len(value) != 1 or not set(value) <= {"effort", "max_tokens"}:
+        raise SystemExit("%s must be {\"effort\": ...} or {\"max_tokens\": N}, with exactly one of the two keys; "
+                         "got %r" % (where, value))
+    if "effort" in value:
+        if value["effort"] not in EFFORTS:
+            raise SystemExit("%s effort %r is not one of %s" % (where, value["effort"], ", ".join(EFFORTS)))
+        return {"effort": value["effort"]}
+    n = value["max_tokens"]
+    if not isinstance(n, int) or isinstance(n, bool) or n < MIN_REASONING_TOKENS:
+        raise SystemExit("%s max_tokens must be a whole number of at least %d; got %r"
+                         % (where, MIN_REASONING_TOKENS, n))
+    return {"max_tokens": n}
+
+
+def check_reasoning_budget(model, reasoning, max_output_tokens):
+    """Stops if a reasoning max_tokens would leave no room for the answer: it must be below max_output_tokens."""
+    n = (reasoning or {}).get("max_tokens")
+    if n is not None and n >= max_output_tokens:
+        raise SystemExit("review model openrouter/%s: reasoning max_tokens %d must be below max_output_tokens (%d), "
+                         "to leave room for the answer" % (model, n, max_output_tokens))
 
 
 def model_ok(asked, got):
     """The answering model is the one asked for: the same slug, or the slug with a dated suffix (-YYYYMMDD)."""
-    # unverified: the form of the answering model's ID in a response. The docs say `model` is the model actually
-    # used; a dated suffix is accepted as the same model, any other difference is a mismatch.
+    # confirmed live 2026-12-07: the body's `model` equaled the requested slug exactly, in sync and batch answers
+    # (the batch object's `model` was dated, for example anthropic/claude-opus-5.5-20260921). A dated suffix stays
+    # accepted as the same model; any other difference is a mismatch.
     if not asked or not got:
         return False
     return got == asked or re.fullmatch(re.escape(asked) + r"-\d{8}", got) is not None
@@ -212,10 +259,13 @@ def fetch_prices(models):
     """Price rows for OpenRouter models from GET /models (no key needed), fetched at most once per process.
     pricing.prompt and pricing.completion are strings in USD per token, turned into USD per 1M tokens.
     Stops if a model is missing, if a price is missing or "-1" (a dynamic router), or if it is "0" (free) for a
-    model whose ID does not end in ":free"."""
+    model whose ID does not end in ":free".
+    The batch price comes from the list's "<model>:batch" entry: batch_input_per_1M and batch_output_per_1M, and
+    batch_discount, the batch price over the list price (the higher of the input and output ratios, so it never
+    understates). With no usable ":batch" entry, batch_discount stays 1.0 and the row's source says so."""
     if "data" not in _MODELS_CACHE:
         status, _, parsed = call("GET", "/models", auth=False)
-        # unverified: the model list is under "data" (the docs show the fields of each model, not the wrapper)
+        # confirmed live 2026-12-07: the model list is under "data", one object per model with id and pricing
         if status != 200 or not isinstance(parsed, dict) or not isinstance(parsed.get("data"), list):
             raise _http_stop("model list (GET /models)", status, parsed)
         _MODELS_CACHE["data"] = {m.get("id"): m for m in parsed["data"] if isinstance(m, dict)}
@@ -227,35 +277,62 @@ def fetch_prices(models):
             raise SystemExit("openrouter model %r is not in OpenRouter's model list (GET /models): check the ID "
                              "against the live list; nothing was sent" % model)
         pr = m.get("pricing") or {}
-        vals = []
-        for k in ("prompt", "completion"):
-            v = pr.get(k)
-            if v is None or str(v).strip() == "-1":
-                raise SystemExit("openrouter model %s has no fixed %s price in the model list (%r): stop"
-                                 % (model, k, v))
-            try:
-                f = float(v)
-            except (TypeError, ValueError):
-                raise SystemExit("openrouter model %s: %s price %r is not a number: stop" % (model, k, v))
-            if f < 0:
-                raise SystemExit("openrouter model %s: %s price %r is negative: stop" % (model, k, v))
-            if f == 0 and not model.endswith(":free"):
-                raise SystemExit("openrouter model %s lists a %s price of 0 but is not a :free model: stop"
-                                 % (model, k))
-            vals.append(f * 1e6)
-        rows.append({"provider": "openrouter", "model": model, "input_per_1M": vals[0], "output_per_1M": vals[1],
-                     "batch_discount": BATCH_MULTIPLIER, "prompt_per_token": str(pr.get("prompt")),
-                     "completion_per_token": str(pr.get("completion")), "fetched_at": _MODELS_CACHE["at"],
-                     "source": "OpenRouter GET /api/v1/models list price; the batch price is not in that list, so "
-                               "the batch multiplier is 1.0 and the estimate errs high"})
+        vals = [_per_1M(model, k, pr.get(k)) for k in ("prompt", "completion")]
+        row = {"provider": "openrouter", "model": model, "input_per_1M": vals[0], "output_per_1M": vals[1],
+               "batch_discount": BATCH_MULTIPLIER, "prompt_per_token": str(pr.get("prompt")),
+               "completion_per_token": str(pr.get("completion")), "fetched_at": _MODELS_CACHE["at"]}
+        row.update(_batch_price(model, pr))
+        rows.append(row)
     return rows
+
+
+def _per_1M(model, k, v):
+    """One list price (a string in USD per token) as USD per 1M tokens. Stops on a price that is missing, "-1",
+    not a number, negative, or 0 for a model that is not ":free"."""
+    if v is None or str(v).strip() == "-1":
+        raise SystemExit("openrouter model %s has no fixed %s price in the model list (%r): stop" % (model, k, v))
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise SystemExit("openrouter model %s: %s price %r is not a number: stop" % (model, k, v))
+    if f < 0:
+        raise SystemExit("openrouter model %s: %s price %r is negative: stop" % (model, k, v))
+    if f == 0 and not model.endswith(":free"):
+        raise SystemExit("openrouter model %s lists a %s price of 0 but is not a :free model: stop" % (model, k))
+    return f * 1e6
+
+
+def _batch_price(model, pr):
+    """The batch fields of a price row, from the list's "<model>:batch" entry, or batch_discount 1.0 and a source
+    that says why there is no batch price."""
+    list_src = "OpenRouter GET /api/v1/models list price"
+    mb = _MODELS_CACHE["data"].get(model + BATCH_SUFFIX)
+    if mb is None:
+        return {"source": list_src + "; the list has no %s%s entry, so the batch multiplier is 1.0 and a batch "
+                                     "estimate errs high" % (model, BATCH_SUFFIX)}
+    pb = mb.get("pricing") or {}
+    try:
+        bvals = [_per_1M(model + BATCH_SUFFIX, k, pb.get(k)) for k in ("prompt", "completion")]
+        ratios = [decimal.Decimal(str(pb[k])) / decimal.Decimal(str(pr[k])) for k in ("prompt", "completion")]
+    except (SystemExit, decimal.InvalidOperation, decimal.DivisionByZero, ZeroDivisionError) as e:
+        why = e.code if isinstance(e, SystemExit) else "a list price is 0"
+        return {"source": list_src + "; the %s%s entry has no usable price (%s), so the batch multiplier is 1.0 "
+                                     "and a batch estimate errs high" % (model, BATCH_SUFFIX, safe(why, 120))}
+    disc = float(max(ratios))
+    src = list_src + "; batch price from the %s%s entry, %g of the list price" % (model, BATCH_SUFFIX, disc)
+    if ratios[0] != ratios[1]:
+        src += " (input %g, output %g: the higher is used, so a batch estimate errs high)" % tuple(map(float, ratios))
+    return {"batch_discount": disc, "batch_input_per_1M": bvals[0], "batch_output_per_1M": bvals[1],
+            "batch_prompt_per_token": str(pb.get("prompt")), "batch_completion_per_token": str(pb.get("completion")),
+            "source": src}
 
 
 # ---------------------------------------------------------------- results
 def _usage(body):
     u = (body or {}).get("usage") or {}
     cost = u.get("cost")
-    # unverified: usage.cost is "in credits"; credits are taken as USD (the key's budget fields are named *_usd)
+    # confirmed live 2026-12-07: usage.cost is in USD. On 8 of 8 Claude sync answers it was exactly input x list
+    # input price + output_tokens x list output price. A batch answer's usage has no cost (see results()).
     reported = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None
     return {"input_tokens": u.get("input_tokens") or 0, "output_tokens": u.get("output_tokens") or 0,
             "cached_input_tokens": (u.get("input_tokens_details") or {}).get("cached_tokens") or 0,
@@ -319,8 +396,8 @@ def parse_batch_entry(entry, asked_model):
         return result(cid, stop="error", error="openrouter error %s" % safe(code or msg or "unknown", 80),
                       native={"error": {"code": code, "message": msg, "limit_source": src}})
     resp = entry.get("response")
-    # unverified: the shape of `response`. Taken as the Responses body itself; an OpenAI-style wrapper
-    # {"status_code", "body"} is unwrapped if it appears.
+    # confirmed live 2026-12-07: each entry is {id, custom_id, response: {status_code, request_id, body}, error},
+    # with the Responses body in response.body. A bare body in `response` is still accepted.
     if isinstance(resp, dict) and "body" in resp and "status_code" in resp:
         return parse_response(cid, resp.get("status_code"), resp.get("body"), asked_model)
     if not isinstance(resp, dict):
@@ -343,10 +420,11 @@ class OpenRouter(Provider):
         prov = {"require_parameters": True, "data_collection": opts["data_collection"]}
         if opts["zdr"]:
             prov["zdr"] = True
-        # unverified: that a batch honours a provider object inside each request body (the batch docs show a
-        # batch-level provider with only `only` and `allow_fallbacks`), and that `model` may be repeated in the body.
+        # confirmed live 2026-12-07: the provider object (require_parameters, data_collection) and a repeated `model`
+        # were accepted inside sync and batch bodies, with no errors.
         # unverified: that a single `model` and no `models` array means no fallback to another model (an inference
-        # from the routing docs); parse_response also rejects an answer from any other model.
+        # from the routing docs; in the live test every answer came from the requested slug); parse_response also
+        # rejects an answer from any other model.
         # unverified: strict json_schema enforcement varies by provider, and the docs conflict on what happens when
         # it is unsupported (fails, or is ignored). require_parameters excludes providers that lack a parameter, and
         # stage3_api.py checks every answer against the schema (validates_answers below).
@@ -355,9 +433,10 @@ class OpenRouter(Provider):
                 "input": r["user"],
                 "text": {"format": {"type": "json_schema", "name": "assay_" + r["kind"],
                                     "schema": strict_schema(r["schema"]), "strict": True}},
-                "reasoning": {"effort": "high"},
+                "reasoning": dict(opts.get("reasoning") or REASONING_DEFAULT),
                 "max_output_tokens": r["max_tokens"],
                 "provider": prov}
+        check_reasoning_budget(r["model"], body["reasoning"], r["max_tokens"])
         return {"mode": opts["mode"], "body": body}
 
     def answer_schema(self, r):
@@ -370,13 +449,15 @@ class OpenRouter(Provider):
         return int(math.ceil(n * TOKEN_MARGIN)), "estimated"
 
     def cost_usd(self, usage, price):
-        """Cost from usage at the price basis, on the cautious side as for OpenAI. OpenRouter's own usage.cost is
-        logged beside it (reported_cost_usd)."""
-        # unverified: whether input_tokens already includes the cached tokens and output_tokens the reasoning tokens.
-        # Both are added again, at the full prices, so this may overstate and never understates.
+        """Cost from usage at the price basis. OpenRouter's own reported cost is logged beside it
+        (reported_cost_usd)."""
+        # confirmed live 2026-12-07: output_tokens already includes the reasoning tokens (usage.cost matched
+        # output_tokens x list output price exactly on 8 of 8 Claude sync answers), so they are not added again.
+        # unverified: whether input_tokens already includes the cached tokens. They are added again, at the full
+        # input price, so this may overstate and never understates.
         a, b, batch = price
         inp = (usage.get("input_tokens") or 0) + (usage.get("cached_input_tokens") or 0)
-        out = (usage.get("output_tokens") or 0) + (usage.get("reasoning_tokens") or 0)
+        out = usage.get("output_tokens") or 0
         return batch * (inp * a + out * b) / 1e6
 
     # ------------------------------------------------------------ key
@@ -386,7 +467,7 @@ class OpenRouter(Provider):
         if status != 200 or not isinstance(parsed, dict):
             raise _http_stop("key check (GET /key)", status, parsed)
         v = (parsed.get("data") or {}).get("limit_remaining")
-        # unverified: limit_remaining is in USD (credits); the docs do not name its unit
+        # confirmed live 2026-12-07: limit_remaining is in USD (it matched the key's dollar limit)
         return None if v is None else float(v)
 
     # ------------------------------------------------------------ send
@@ -540,16 +621,17 @@ class OpenRouter(Provider):
         if not model:
             raise SystemExit("the batch record names no model for OpenRouter batch %s: cannot check the answering "
                              "model" % batch_id)
-        cursor, seen = None, set()
+        cursor, seen, out = None, set(), []
         path = "/batches/" + urllib.parse.quote(batch_id, safe="") + "/results"
         while True:
             q = {"limit": RESULTS_PAGE}
             if cursor:
-                q["cursor"] = cursor   # unverified: the name of the cursor query parameter
+                q["cursor"] = cursor   # unverified: the name of the cursor query parameter (the live test had one page)
             status, _, parsed = call("GET", path, query=q)
             if status != 200 or not isinstance(parsed, dict):
                 raise _http_stop("batch results (GET /batches/{id}/results)", status, parsed)
-            # unverified: the name of the list of entries; "data" is assumed, "results" accepted
+            # confirmed live 2026-12-07: {"object": "list", "data": [...], "has_more": false, "next_cursor": null}.
+            # "results" is still accepted if "data" is missing.
             entries = parsed.get("data")
             if entries is None:
                 entries = parsed.get("results") or []
@@ -557,13 +639,52 @@ class OpenRouter(Provider):
                 if not isinstance(e, dict) or e.get("custom_id") in seen:
                     continue
                 seen.add(e.get("custom_id"))
-                yield parse_batch_entry(e, model)
+                out.append(parse_batch_entry(e, model))
             if not parsed.get("has_more"):
-                return
+                break
             nxt = parsed.get("next_cursor")
             if not nxt or nxt == cursor:
                 raise SystemExit("OpenRouter batch results say has_more but give no new cursor: stop")
             cursor = nxt
+        self._share_batch_cost(out, self._batch_cost(batch_id), model)
+        for res in out:
+            yield res
+
+    @staticmethod
+    def _batch_cost(batch_id):
+        """usage.cost from the batch object (GET /batches/{id}), or None if the call fails or there is no cost."""
+        # confirmed live 2026-12-07: a batch's cost is only on the batch object, as usage: {prompt_tokens,
+        # completion_tokens, total_tokens, cost, is_byok}; the answers' own usage has no cost
+        try:
+            status, _, parsed = call("GET", "/batches/" + urllib.parse.quote(batch_id, safe=""))
+        except TransportError as e:
+            status, parsed = safe(e, 80), None
+        if status != 200 or not isinstance(parsed, dict):
+            print("openrouter batch %s: the batch object could not be read (%s), so its reported cost is not logged; "
+                  "the computed cost is used" % (safe(batch_id, 80), status), flush=True)
+            return None
+        cost = (parsed.get("usage") or {}).get("cost") if isinstance(parsed.get("usage"), dict) else None
+        return float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None
+
+    def _share_batch_cost(self, rows, total, model):
+        """Give each row reported_cost_usd, its share of the batch's cost, weighted by its own list-price cost from
+        its usage (by tokens alone when no list price is set). Shares are rounded to 1e-6 and the rounding rest goes
+        to the heaviest row, so they sum to the batch cost. With no batch cost, the rows are left as they are."""
+        if total is None or not rows:
+            return
+        lp = CONFIG.get("list_price")
+        a, b = lp(model) if lp else (1.0, 1.0)
+        w = [self.cost_usd(r["usage"], (a, b, 1.0)) for r in rows]
+        tw = sum(w)
+        if tw <= 0:   # no answer reported tokens: share equally
+            w, tw = [1.0] * len(rows), float(len(rows))
+        shares = [round(total * x / tw, 6) for x in w]
+        k = max(range(len(rows)), key=lambda i: w[i])
+        shares[k] = round(shares[k] + round(total - sum(shares), 6), 6)
+        for r, s in zip(rows, shares):
+            r["usage"]["reported_cost_usd"] = s
+            r["native"]["reported_cost_basis"] = BATCH_COST_BASIS
+            r["native"]["batch_cost_usd"] = total
 
 
 PROVIDER = OpenRouter()

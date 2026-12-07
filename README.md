@@ -2,9 +2,9 @@
 
 **Is your AI agent team doing well, or struggling? An evaluator that gives an answer you can rerun and check.**
 
-[![tests](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3](https://img.shields.io/badge/version-0.3-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![tests](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3.1](https://img.shields.io/badge/version-0.3.1-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
-> **Status:** early, and used on one real team so far. The Anthropic provider has run in production. The OpenAI and OpenRouter providers are tested offline only. See [LIMITATIONS.md](LIMITATIONS.md).
+> **Status:** early, and used on one real team so far. The Anthropic provider has run in production. The OpenRouter provider has been tested live on the invented fixture team. The OpenAI provider is tested offline only. See [LIMITATIONS.md](LIMITATIONS.md).
 
 Assay for Agents reads a frozen snapshot of a team's work tracker, git history and agent session logs. It tests one claim: *the agent team is not struggling*. **Code computes every rate and the verdict. Language models judge only individual cases, and every judgment that drives a conclusion is checked:**
 - by planted failures with known answers
@@ -66,8 +66,10 @@ Model reviews go through a provider's batch API, at about half price, after a fr
 |---|---|
 | Anthropic | Used on real runs |
 | OpenAI | Built from the API docs, tested offline |
-| OpenRouter | Built from the API docs, tested offline |
+| OpenRouter | Tested live (Dec 2026) in sync and batch mode with Anthropic, OpenAI and Google models on the fixture team |
 | Fake | Offline, for tests |
+
+**OpenRouter notes.** A batch costs half the list price, and the dry run reads that batch price from OpenRouter's model list. A judge in `"mode": "sync"` pays the full list price. Each OpenRouter judge can set `reasoning`, either `{"effort": "high"}` (the default) or `{"max_tokens": N}`. In the live test, a Gemini model at high effort spent its whole 32,000-token output budget thinking in 4 of 6 requests. Those answers were cut off and still billed, about $0.65 each. For models that take it (Gemini and Anthropic models; OpenAI models take effort only), `{"max_tokens": 16000}` leaves room for the answer. A cut-off is still logged as a problem and is never answered by another model. See [choosing model providers](docs/how-to/choose-model-providers.md).
 
 ## Know its limits
 

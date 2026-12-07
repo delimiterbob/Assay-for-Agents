@@ -18,8 +18,9 @@ A result is only as good as its weakest check. Read the open entries before you 
 | 0.1 | **The hand-revert detector misses some reverts,** such as a revert spread over several commits under other IDs. | The revert count can be low. | The case review often names these, and the report flags the mismatch. |
 | 0.1 | **Report-building code has no fixture.** The fixtures cover the measurement code only. | A report table can be wrong while the measures are right. | The report number check traces every number to a source file. A fixture for the report code is still to do. |
 | 0.2 | **OpenAI is untested live.** The adapter was built from the API docs and tested against mocks. | A live run may hit a response shape the docs didn't show. | Points the docs leave open are marked `unverified` in the code. Run a small smoke test first. |
-| 0.3 | **OpenRouter is untested live.** Same as OpenAI, plus 17 points the docs leave open. | As above. Batch prices aren't in OpenRouter's model list. | The estimate uses the full price, so it errs high. The answers are checked against the schema in code. |
 | 0.3 | **OpenRouter batches keep prompts for 30 days** and can't use zero data retention. | Team data sits with the provider for 30 days. | Use `"mode": "sync", "zdr": true` for sensitive data, at full price. |
+| 0.3.1 | **Some models can spend the whole output budget on reasoning** at high effort. In the live test, a Gemini model did so in 4 of 6 requests. | The answer is cut off and still billed (about $0.65 each in the test), and its cases have no review. | The per-judge `reasoning` option, for example `{"max_tokens": 16000}`, leaves room for the answer. A cut-off is logged as a problem and is never answered by another model. |
+| 0.3.1 | **OpenRouter's reported cost can differ from list price.** For OpenAI models it ran 0 to 9% above list price in the live test, for reasons not known. | The computed cost can understate the bill. | The reported cost is the authority. The spend cap uses the higher of the computed and reported cost on each row. |
 
 ## Mitigated or fixed
 
@@ -33,3 +34,4 @@ A result is only as good as its weakest check. Read the open entries before you 
 | method v1.3 | method v1.4 | Too few agreement cases: 10. | 20 cases, costing cents. |
 | 0.1 | 0.2 | Every model judgment needed Claude. | A provider layer: Anthropic, OpenAI and a fake for tests. 0.3 adds OpenRouter. |
 | 0.2 | 0.3 | Polling stopped after a fixed 90 minutes, but some batches take 24 hours. | `--poll-minutes`, and `poll` can be run again without resending. |
+| 0.3 | 0.3.1 | OpenRouter was untested live, with 17 points the docs left open, and batch prices weren't read from the model list. | A live test (Dec 2026) in sync and batch mode with Anthropic, OpenAI and Google models on the fixture team. The points it settled are marked "confirmed live" in the code. Batch prices come from the list's `:batch` entries, a batch's reported cost from the batch object, and reasoning tokens are no longer counted twice. The rest stay marked "unverified". |

@@ -6,10 +6,12 @@ in this process's environment so the Authorization header can be checked; at the
 printed output and every error message is searched for it. See offline_stage3.md.
 
 Part 1 checks the provider piece by piece: the batch body, paged results, errors, the model check, refusals and
-cut-offs, a 402 at submit, sync retries, zdr with batch, the price fetch and the key limit.
+cut-offs, a 402 at submit, sync retries, zdr with batch, the reasoning option, the cost (reasoning tokens not counted
+twice), the price fetch with its ":batch" prices, the sharing of a batch's cost, and the key limit.
 Part 2 runs stage 3 end to end on the deep-dive fixture (main, adv and judge phases) with the primary judge on
-OpenRouter (batch mode, through the mock) and the second judge on the fake provider, including a key-limit stop at
-send and a poll resumed without resending.
+OpenRouter (batch mode, through the mock, which answers in the shapes seen live on 2026-12-07) and the second judge on
+the fake provider, including a key-limit stop at send and a poll resumed without resending. It then checks sync
+versus batch pricing and the reasoning option at the run level.
 
 Usage (from the repository root):
   python -E -s tests/run_offline_openrouter.py --out <new scratch folder>
@@ -34,7 +36,7 @@ sys.path.insert(0, HERE)
 import providers as PV  # noqa: E402
 import stage3_api as S3  # noqa: E402
 from providers import openrouter_provider as ORP  # noqa: E402
-from providers.base import chars_estimate, schema_errors  # noqa: E402
+from providers.base import chars_estimate, result, schema_errors  # noqa: E402
 from providers.fake_provider import placeholder  # noqa: E402
 from run_offline_stage3 import FIXTURE, REFUSED, replay_for  # noqa: E402
 
@@ -63,8 +65,9 @@ def stops(fn, *args, **kw):
 
 
 # ---------------------------------------------------------------- the simulated OpenRouter
-def response(model, text='{"answers": []}', status="completed", reason=None, refusal=None, error=None, cost=0.0123):
-    """A Responses API body as OpenRouter documents it."""
+def response(model, text='{"answers": []}', status="completed", reason=None, refusal=None, error=None, cost=0.0123,
+             usage=(1000, 400, 150)):
+    """A Responses API body as OpenRouter documents it. cost=None leaves usage.cost out, as in a batch answer."""
     content = []
     if text is not None:
         content.append({"type": "output_text", "text": text})
@@ -73,14 +76,23 @@ def response(model, text='{"answers": []}', status="completed", reason=None, ref
     body = {"id": "resp_1", "object": "response", "model": model, "status": status,
             "output": [{"type": "reasoning", "summary": []}, {"type": "message", "role": "assistant",
                                                                 "content": content}],
-            "usage": {"input_tokens": 1000, "output_tokens": 400, "total_tokens": 1400,
+            "usage": {"input_tokens": usage[0], "output_tokens": usage[1], "total_tokens": usage[0] + usage[1],
                       "input_tokens_details": {"cached_tokens": 0},
-                      "output_tokens_details": {"reasoning_tokens": 150}, "cost": cost}}
+                      "output_tokens_details": {"reasoning_tokens": usage[2]}, "cost": cost}}
+    if cost is None:
+        del body["usage"]["cost"]
     if reason:
         body["incomplete_details"] = {"reason": reason}
     if error is not None:
         body = {"error": error}
     return body
+
+
+def live_entry(cid, body, n=1):
+    """One batch result entry in the shape seen live on 2026-12-07: {id, custom_id, response: {status_code,
+    request_id, body}, error}."""
+    return {"id": "msg_%03d" % n, "custom_id": cid, "response": {"status_code": 200, "request_id": None, "body": body},
+            "error": None}
 
 
 class Mock:
@@ -146,6 +158,8 @@ def part1(scratch):
     check(a == {"provider": "anthropic", "model": "claude-opus-5-5"}, "an anthropic judge carries no options")
     plain = S3.req("x", "calibration", a, ["EX-1"], "s", S3.answers_schema("calibration"), "u")
     check("provider_options" not in plain, "a request for an anthropic judge has no provider_options")
+
+    part1_reasoning(P)
 
     # batch body
     batches = {}
@@ -230,12 +244,16 @@ def part1(scratch):
             "has_more": False, "next_cursor": None}}
 
     def h_results(method, path, query, body):
+        if method == "GET" and path == "/batches/batch_b1":   # the batch object, here with no usage (no cost)
+            return 200, {}, {"id": "batch_b1", "object": "batch", "status": "completed"}
         assert method == "GET" and path == "/batches/batch_b1/results", path
         return 200, {}, pages[query.get("cursor")]
     m = use(Mock(h_results))
     got = {x["custom_id"]: x for x in P.results(client, "batch_b1", model=MODEL)}
-    check(len(m.calls) == 2 and m.calls[1]["query"].get("cursor") == "cur2" and m.calls[0]["query"]["limit"] == "1000",
-          "results are read in two pages, the second with the cursor")
+    rc = [c for c in m.calls if c["path"].endswith("/results")]
+    check(len(rc) == 2 and rc[1]["query"].get("cursor") == "cur2" and rc[0]["query"]["limit"] == "1000"
+          and m.n("GET", "/batches/batch_b1") == 3 and m.calls[-1]["path"] == "/batches/batch_b1",
+          "results are read in two pages, the second with the cursor, then the batch object once")
     check(len(got) == 10, "every entry across both pages is returned (%d)" % len(got))
     check(got["ok-1"]["stop"] == "done" and got["ok-1"]["text"] == '{"answers": [1]}'
           and got["ok-1"]["usage"]["reported_cost_usd"] == 0.0123 and got["ok-1"]["usage"]["reasoning_tokens"] == 150,
@@ -252,6 +270,10 @@ def part1(scratch):
     check(got["cut"]["stop"] == "cut_off", "incomplete with reason max_output_tokens: cut_off")
     check(got["failed"]["stop"] == "error", "status failed: error")
     check(got["entryerr"]["stop"] == "error", "a result entry with an error: error")
+
+    check("reported_cost_basis" not in got["ok-1"]["native"],
+          "a batch object with no cost: each row keeps its own reported cost (or null), not marked as shared")
+    part1_live(P, client)
 
     # poll status mapping
     seq = iter(["validating", "in_progress", "finalizing", "settling", "completed", "failed", "expired", "cancelled"])
@@ -322,7 +344,10 @@ def part1(scratch):
     msg = stops(ORP.fetch_prices, ["anthropic/not-a-model"])
     check(msg is not None and "not in OpenRouter's model list" in msg, "a model missing from the list stops")
     check(len(m.calls) == 1, "the model list is fetched once per process")
+    check("no %s:batch entry" % MODEL in rows[0]["source"] and "batch_input_per_1M" not in rows[0],
+          "no :batch entry: batch multiplier 1.0, and the row's source says so")
     ORP._MODELS_CACHE.clear()
+    part1_batch_prices(models_list)
 
     # key limit
     def h_key(left):
@@ -348,13 +373,142 @@ def part1(scratch):
     check(msg is not None and FAKE_KEY not in msg and "network error" in msg, "transport errors name the failure only")
 
 
+def part1_reasoning(P):
+    """The reasoning option: the default body unchanged, effort and max_tokens bodies, and each stop."""
+    d = neutral("rs-1")
+    bd = P.request(d)["body"]
+    check(d["provider_options"] == {"mode": "batch", "zdr": False, "data_collection": "deny"},
+          "reasoning: a judge that does not set it carries no reasoning option (its requests are as before)")
+    explicit = P.request(neutral("rs-1", reasoning={"effort": "high"}))["body"]
+    check(bd["reasoning"] == {"effort": "high"} and json.dumps(bd) == json.dumps(explicit),
+          "reasoning: the default body asks for effort high, byte for byte as with {effort: high} set")
+
+    def rest(b):
+        return {k: v for k, v in b.items() if k != "reasoning"}
+    for opt in ({"effort": "medium"}, {"effort": "none"}, {"max_tokens": 16000}):
+        r = neutral("rs-1", reasoning=opt)
+        b = P.request(r)["body"]
+        check(b["reasoning"] == opt and rest(b) == rest(bd) and r["provider_options"]["reasoning"] == opt,
+              "reasoning %s: in the body and the request's options; nothing else in the body changes" % json.dumps(opt))
+    j = PV.judge({"provider": "openrouter", "model": MODEL, "reasoning": {"max_tokens": 16000}}, None)
+    dj = PV.judge({"provider": "openrouter", "model": MODEL}, None)
+    check(PV.as_recorded(j)["reasoning"] == {"max_tokens": 16000} and PV.as_recorded(dj)["reasoning"] == {"effort": "high"}
+          and "reasoning" not in dj, "reasoning: the manifest records the judge's option, or the default effort high")
+    bad = [({"effort": "high", "max_tokens": 16000}, "exactly one"), ({}, "exactly one"),
+           ({"budget": 5000}, "exactly one"), ("high", "exactly one"), ({"effort": "extreme"}, "is not one of"),
+           ({"max_tokens": 1023}, "at least 1024"), ({"max_tokens": "16000"}, "whole number"),
+           ({"max_tokens": True}, "whole number"), ({"max_tokens": 16000.0}, "whole number")]
+    for v, words in bad:
+        msg = stops(PV.judge, {"provider": "openrouter", "model": MODEL, "reasoning": v}, None)
+        check(msg is not None and words in msg and "reasoning" in msg, "reasoning %s stops: %s" % (json.dumps(v), msg))
+    for n in (32000, 40000):
+        msg = stops(P.request, neutral("rs-2", reasoning={"max_tokens": n}))
+        check(msg is not None and "below max_output_tokens (32000)" in msg,
+              "reasoning max_tokens %d with max_output_tokens 32000 stops: %s" % (n, msg))
+    check(P.request(neutral("rs-3", reasoning={"max_tokens": 31999}))["body"]["reasoning"] == {"max_tokens": 31999},
+          "reasoning max_tokens just below max_output_tokens is sent")
+
+
+def part1_live(P, client):
+    """The cost without reasoning counted twice, and a batch's cost shared across its answers, in the live shapes."""
+    u = {"input_tokens": 983, "output_tokens": 466, "cached_input_tokens": 0, "reasoning_tokens": 161}
+    c = P.cost_usd(u, (4.0, 20.0, 1.0))
+    check(abs(c - (983 * 4.0 + 466 * 20.0) / 1e6) < 1e-12,
+          "cost: output_tokens already holds the reasoning tokens, so they are not added again ($%.6f)" % c)
+    c2 = P.cost_usd(dict(u, cached_input_tokens=100), (4.0, 20.0, 0.5))
+    check(abs(c2 - 0.5 * ((983 + 100) * 4.0 + 466 * 20.0) / 1e6) < 1e-12,
+          "cost: cached tokens are still added (unverified), and the multiplier applies")
+
+    sizes = OrderedDict([("lv-1", (983, 466, 161)), ("lv-2", (5669, 2025, 1052)), ("lv-3", (1743, 456, 196))])
+    weights = {k: (a * 4.0 + b * 20.0) / 1e6 for k, (a, b, _) in sizes.items()}
+    bc = 0.5 * sum(weights.values())   # a batch costs exactly half the list price of its tokens (seen live)
+
+    def h(cost, status=200):
+        def handler(method, path, query, body):
+            if path == "/batches/batch_lv/results":
+                data = [live_entry(cid, response(MODEL, '{"answers": []}', cost=None, usage=sz), n)
+                        for n, (cid, sz) in enumerate(sizes.items(), 1)]
+                return 200, {}, {"object": "list", "data": data, "has_more": False, "next_cursor": None}
+            assert method == "GET" and path == "/batches/batch_lv", path
+            obj = {"id": "batch_lv", "object": "batch", "status": "completed", "model": MODEL + "-20260921",
+                   "provider": "Anthropic"}
+            if cost is not None:
+                obj["usage"] = {"prompt_tokens": sum(x[0] for x in sizes.values()),
+                                "completion_tokens": sum(x[1] for x in sizes.values()),
+                                "total_tokens": sum(x[0] + x[1] for x in sizes.values()), "cost": cost,
+                                "is_byok": False}
+            return status, {}, obj
+        return handler
+    ORP.CONFIG["list_price"] = lambda m: (4.0, 20.0)
+    m = use(Mock(h(bc)))
+    got = list(P.results(client, "batch_lv", model=MODEL))
+    sh = {x["custom_id"]: x["usage"]["reported_cost_usd"] for x in got}
+    check(m.n("GET", "/batches/batch_lv/results") == 1 and len(m.calls) == 2 and len(got) == 3
+          and all(x["stop"] == "done" and x["model"] == MODEL for x in got),
+          "live batch shape: entries {id, custom_id, response: {status_code, request_id, body}, error} read, the "
+          "plain slug in the body accepted, and the batch object read once")
+    check(abs(sum(sh.values()) - bc) <= 1e-6, "batch cost shared: the shares sum to the batch cost (%.6f of %.6f)"
+          % (sum(sh.values()), bc))
+    check(all(abs(sh[k] - bc * weights[k] / sum(weights.values())) <= 1e-6 for k in sizes),
+          "batch cost shared by each answer's list-price cost: %s" % json.dumps(sh, sort_keys=True))
+    check(all(abs(sh[k] - P.cost_usd(x["usage"], (4.0, 20.0, 0.5))) <= 1e-6 for k, x in
+              ((x["custom_id"], x) for x in got)),
+          "at exactly half the list price, each share equals the answer's computed cost at the batch rate")
+    check(all(x["native"]["reported_cost_basis"] == "batch total, shared by tokens"
+              and x["native"]["batch_cost_usd"] == bc for x in got), "each row is marked: batch total, shared by tokens")
+    for cost, status, what in ((None, 200, "a batch object with no cost"), (bc, 500, "a batch object that fails")):
+        use(Mock(h(cost, status)))
+        got = list(P.results(client, "batch_lv", model=MODEL))
+        check(len(got) == 3 and all(x["usage"]["reported_cost_usd"] is None and "reported_cost_basis" not in x["native"]
+                                    for x in got), "%s: the rows' reported cost stays null" % what)
+    ORP.CONFIG["list_price"] = None
+    rows = [result("e-%d" % i, usage={"input_tokens": 100, "output_tokens": 100}) for i in range(3)]
+    P._share_batch_cost(rows, 0.1, MODEL)
+    s3 = [x["usage"]["reported_cost_usd"] for x in rows]
+    check(abs(sum(s3) - 0.1) <= 1e-6 and all(abs(x - 0.1 / 3) <= 1e-6 for x in s3),
+          "rounding: three equal shares of $0.1 sum to $0.1 within 1e-6: %s" % s3)
+    rows = [result("z-%d" % i, stop="error", error="x") for i in range(2)]
+    P._share_batch_cost(rows, 0.02, MODEL)
+    check([x["usage"]["reported_cost_usd"] for x in rows] == [0.01, 0.01],
+          "no answer reported tokens: the batch cost is shared equally")
+
+
+def part1_batch_prices(models_list):
+    """Batch prices from the list's ":batch" entries."""
+    listed = [{"id": MODEL, "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
+              {"id": MODEL + ":batch", "pricing": {"prompt": "0.000002", "completion": "0.00001"}},
+              {"id": MODEL2, "pricing": {"prompt": "0.000008", "completion": "0.00004"}},
+              {"id": "x/odd", "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
+              {"id": "x/odd:batch", "pricing": {"prompt": "0.000002", "completion": "0.000016"}},
+              {"id": "x/bad", "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
+              {"id": "x/bad:batch", "pricing": {"prompt": "-1", "completion": "0.00001"}}]
+    ORP._MODELS_CACHE.clear()
+    use(Mock(models_list(listed)))
+    r = {x["model"]: x for x in ORP.fetch_prices([MODEL, MODEL2, "x/odd", "x/bad"])}
+    a = r[MODEL]
+    check(a["batch_discount"] == 0.5 and abs(a["batch_input_per_1M"] - 2.0) < 1e-9
+          and abs(a["batch_output_per_1M"] - 10.0) < 1e-9 and abs(a["input_per_1M"] - 4.0) < 1e-9
+          and abs(a["output_per_1M"] - 20.0) < 1e-9 and "%s:batch entry" % MODEL in a["source"],
+          ":batch entry: batch prices stored, batch multiplier 0.5 (batch over list), list prices kept")
+    check(r[MODEL2]["batch_discount"] == 1.0 and "no %s:batch entry" % MODEL2 in r[MODEL2]["source"],
+          "a model with no :batch entry keeps batch multiplier 1.0, and its source says so")
+    check(r["x/odd"]["batch_discount"] == 0.8 and "the higher is used" in r["x/odd"]["source"],
+          "input and output batch ratios differ (0.5, 0.8): the higher is used, and the source says so")
+    check(r["x/bad"]["batch_discount"] == 1.0 and "no usable price" in r["x/bad"]["source"]
+          and "batch_input_per_1M" not in r["x/bad"], "an unusable :batch price: multiplier 1.0, and the source says why")
+    ORP._MODELS_CACHE.clear()
+
+
 # ---------------------------------------------------------------- part 2: stage 3 end to end
 class Server:
-    """A simulated OpenRouter for a whole run: model list, key, batches (answered with replayed or schema-valid
-    placeholder answers, paged 3 to a page)."""
+    """A simulated OpenRouter for a whole run: model list (with ":batch" entries at half price), key, batches
+    (answered with replayed or schema-valid placeholder answers, paged 3 to a page). It answers in the shapes seen
+    live on 2026-12-07: result entries {id, custom_id, response: {status_code, request_id, body}, error}, a body with
+    the plain slug and no usage.cost, and the batch's cost only on the batch object, at exactly half the list price."""
+    PRICES = {MODEL: (4.0, 20.0), MODEL2: (8.0, 40.0)}
 
     def __init__(self):
-        self.cases, self.answers, self.batches = {}, {}, {}
+        self.cases, self.answers, self.batches, self.costs = {}, {}, {}, {}
         self.limit_remaining = None
         self.status_seq = []   # statuses to give on the next polls before "completed"
         self.page = 3
@@ -362,7 +516,11 @@ class Server:
     def __call__(self, method, path, query, body):
         if method == "GET" and path == "/models":
             return 200, {}, {"data": [{"id": MODEL, "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
-                                      {"id": MODEL2, "pricing": {"prompt": "0.000008", "completion": "0.00004"}}]}
+                                      {"id": MODEL + ":batch", "pricing": {"prompt": "0.000002",
+                                                                           "completion": "0.00001"}},
+                                      {"id": MODEL2, "pricing": {"prompt": "0.000008", "completion": "0.00004"}},
+                                      {"id": MODEL2 + ":batch", "pricing": {"prompt": "0.000004",
+                                                                            "completion": "0.00002"}}]}
         if method == "GET" and path == "/key":
             return 200, {}, {"data": {"limit": 100, "limit_remaining": self.limit_remaining, "usage": 0}}
         if method == "POST" and path == "/batches":
@@ -372,24 +530,34 @@ class Server:
         parts = path.strip("/").split("/")
         if method == "GET" and parts[0] == "batches" and len(parts) == 2:
             st = self.status_seq.pop(0) if self.status_seq else "completed"
-            n = len(self.batches[parts[1]]["requests"])
-            return 200, {}, {"id": parts[1], "status": st, "request_counts": {"total": n, "completed": n, "failed": 0}}
+            b = self.batches[parts[1]]
+            n = len(b["requests"])
+            a, o = self.PRICES[b["model"]]
+            obj = {"id": parts[1], "object": "batch", "status": st, "model": b["model"] + "-20260921",
+                   "request_counts": {"total": n, "completed": n, "failed": 0}}
+            if st == "completed":   # every answer has 1000 input and 400 output tokens (response() below)
+                obj["usage"] = {"prompt_tokens": 1000 * n, "completion_tokens": 400 * n, "total_tokens": 1400 * n,
+                                "cost": round(0.5 * (1000 * n * a + 400 * n * o) / 1e6, 6), "is_byok": False}
+                self.costs[parts[1]] = obj["usage"]["cost"]
+            return 200, {}, obj
         if method == "GET" and parts[0] == "batches" and parts[2] == "results":
             b = self.batches[parts[1]]
-            entries = [self.answer(b["model"], x["custom_id"], x["body"]) for x in b["requests"]]
+            entries = [live_entry(x["custom_id"], self.answer(b["model"], x["custom_id"], x["body"]), n)
+                       for n, x in enumerate(b["requests"], 1)]
             start = int(query.get("cursor") or 0)
             more = start + self.page < len(entries)
-            return 200, {}, {"data": entries[start:start + self.page], "has_more": more,
+            return 200, {}, {"object": "list", "data": entries[start:start + self.page], "has_more": more,
                              "next_cursor": str(start + self.page) if more else None}
         raise AssertionError("unexpected call %s %s" % (method, path))
 
     def answer(self, model, cid, body):
+        """The Responses body of one answer: the plain slug, service tier batch, and no usage.cost."""
         if cid in self.answers and self.answers[cid] is None:
-            return {"custom_id": cid, "response": response(model + "-20261201", None, refusal="no")}
+            return dict(response(model, None, refusal="no", cost=None), service_tier="batch")
         ans = self.answers.get(cid)
         if ans is None:
             ans = placeholder(body["text"]["format"]["schema"], cid, self.cases[cid])
-        return {"custom_id": cid, "response": response(model + "-20261201", json.dumps(ans))}
+        return dict(response(model, json.dumps(ans), cost=None), service_tier="batch")
 
 
 def py(env, *args):
@@ -447,8 +615,8 @@ def part2(out):
                                             "stage3/openrouter_prices.json" % phase)
         check(prices["prices"][0]["model"] == MODEL and prices["fetched_at"] and
               dr["pricing_per_1M"]["openrouter/" + MODEL] == {"input_per_1M": 4.0, "output_per_1M": 20.0,
-                                                               "batch_discount": 1.0},
-              "%s: the dry run prices the model from the list at batch multiplier 1.0" % phase)
+                                                               "batch_discount": 0.5, "mode": "batch"},
+              "%s: the dry run prices the batch judge from the list at the :batch rate, 0.5" % phase)
         check(dr["est_usd"] > 0 and dr["decision"] == "send" and dr["token_counts"]["exact"] == 0,
               "%s: dry run estimate $%.4f, every count estimated, says send" % (phase, dr["est_usd"]))
         if phase == "main":
@@ -488,18 +656,28 @@ def part2(out):
             check(probs == [], "%s: no problems" % phase)
     usage = S3.jl(s3("api_usage.jsonl"))
     oru = [u for u in usage if u["provider"] == "openrouter"]
-    check(oru and all(u["reported_cost_usd"] == 0.0123 and u["cost_usd"] > 0 for u in oru),
-          "api_usage.jsonl: OpenRouter rows keep the reported cost and the computed cost")
+    check(oru and all(u["reported_cost_usd"] is not None and u["cost_usd"] > 0 for u in oru),
+          "api_usage.jsonl: OpenRouter rows keep the reported cost (their share of the batch cost) and the computed "
+          "cost")
+    check(abs(sum(u["reported_cost_usd"] for u in oru) - sum(srv.costs.values())) <= 1e-6 * len(srv.costs),
+          "api_usage.jsonl: the OpenRouter rows' reported costs sum to the batch objects' costs ($%.6f)"
+          % sum(srv.costs.values()))
+    check(all(abs(u["cost_usd"] - 0.5 * (u["input_tokens"] * 4.0 + u["output_tokens"] * 20.0) / 1e6) < 1e-9
+              for u in oru), "api_usage.jsonl: the computed cost of a batch row is at the :batch rate, without "
+                             "reasoning tokens counted twice")
     ct = PV.cost_totals(usage)
-    check(ct["cost_basis"].startswith("computed") and ct["reported_cost_usd"] == round(0.0123 * len(oru), 4),
+    check(ct["cost_basis"].startswith("computed") and ct["reported_cost_usd"] == round(sum(srv.costs.values()), 4),
           "cost totals: computed (the fake rows have no reported cost), reported sum kept beside it")
     ct2 = PV.cost_totals(oru)
     check(ct2["cost_basis"].startswith("reported") and ct2["total_cost_usd"] == ct2["reported_cost_usd"],
           "cost totals: reported when every row has one")
     rows = [x for k in os.listdir(s3("raw")) for x in json.load(open(s3("raw", k), encoding="utf-8"))]
     check(any(x.get("api_provider") == "openrouter" for x in rows) and
-          all(x["api_model"] == MODEL + "-20261201" for x in rows if x.get("api_provider") == "openrouter"),
+          all(x["api_model"] == MODEL for x in rows if x.get("api_provider") == "openrouter"),
           "review rows record provider openrouter and the answering model")
+    raw_main = S3.jl(s3("main_raw_results.jsonl"))
+    check(all(x.get("reported_cost_basis") == "batch total, shared by tokens" for x in raw_main
+              if x.get("provider") == "openrouter"), "raw results mark each OpenRouter row: batch total, shared by tokens")
     ro = json.load(open(s3("review_order.json"), encoding="utf-8"))
     check(ro["judges"]["primary"] == {"provider": "openrouter", "model": MODEL, "mode": "batch", "zdr": False,
                                       "data_collection": "deny"}, "review_order.json records the judge's options")
@@ -510,6 +688,56 @@ def part2(out):
     auth = [c for c in mock.calls if c["path"] != "/models"]
     check(auth and all(c["headers"].get("Authorization") == "Bearer " + FAKE_KEY for c in auth),
           "every authenticated call used the key from the environment")
+    part2_modes(out, run, unit, answers_path)
+
+
+def part2_modes(out, run, unit, answers_path):
+    """Sync versus batch pricing, and the reasoning option, on the run part 2 priced."""
+    def unit_with(name, primary):
+        u = dict(unit, review_models={"primary": dict({"provider": "openrouter", "model": MODEL}, **primary),
+                                      "second": {"provider": "fake", "model": "fake-second"}})
+        path = os.path.join(out, name + ".json")
+        json.dump(u, open(path, "w", encoding="utf-8"), indent=1)
+        return path
+
+    def ctx(path, out_dir=None):
+        return S3.Ctx(ROOT, run, out=out_dir, unit=path, fake_answers=answers_path)
+    cb = ctx(unit_with("unit_batch", {}))
+    cs = ctx(unit_with("unit_sync", {"mode": "sync"}))
+    o = "openrouter"
+    check(cb.price(o, MODEL)[2] == 0.5 and cs.price(o, MODEL)[2] == 1.0,
+          "pricing: a batch judge at the :batch rate (0.5), a sync judge at the list price (1.0)")
+    check(cb.price(o, MODEL, "sync")[2] == 1.0 and cs.price(o, MODEL, "batch")[2] == 0.5,
+          "pricing: a request's own mode decides when given")
+    eb, es = S3.cost(cb, o, MODEL, 10000, 4000), S3.cost(cs, o, MODEL, 10000, 4000)
+    check(abs(es - 2 * eb) < 1e-12 and abs(es - (10000 * 4.0 + 4000 * 20.0) / 1e6) < 1e-12,
+          "pricing: a sync estimate is the list price, twice the batch estimate ($%.4f, $%.4f)" % (es, eb))
+    check(S3.pricing_used(cs)["openrouter/" + MODEL] == {"input_per_1M": 4.0, "output_per_1M": 20.0,
+                                                         "batch_discount": 1.0, "mode": "sync"},
+          "pricing: the dry run's price record says sync and multiplier 1.0 for a sync judge")
+    check(S3.cost(cb, "fake", "fake-second", 10000, 4000) == 0.0, "pricing: the fake provider still costs nothing")
+    msg = stops(ctx, unit_with("unit_r40k", {"reasoning": {"max_tokens": 40000}}))
+    check(msg is not None and "below max_output_tokens (32000)" in msg,
+          "reasoning: a max_tokens that leaves no room for the smallest answer stops when the run is opened")
+    alt = os.path.join(out, "run_r16k")
+    cr = ctx(unit_with("unit_r16k", {"reasoning": {"max_tokens": 16000}}), alt)
+    S3.step_build(cr, "main", SimpleNamespace())
+    old = S3.jl(os.path.join(run, "stage3", "main_requests.jsonl"))
+    new = S3.jl(os.path.join(alt, "stage3", "main_requests.jsonl"))
+    P = ORP.PROVIDER
+    same_rest, bodies_ok = len(old) == len(new), True
+    for x, y in zip(old, new):
+        if x["provider"] == o:
+            xo = dict(x["provider_options"])
+            same_rest &= y["provider_options"] == dict(xo, reasoning={"max_tokens": 16000})
+            same_rest &= {k: v for k, v in x.items() if k != "provider_options"} == \
+                {k: v for k, v in y.items() if k != "provider_options"}
+            bx, by = P.request(x)["body"], P.request(y)["body"]
+            bodies_ok &= by["reasoning"] == {"max_tokens": 16000} and dict(by, reasoning=bx["reasoning"]) == bx
+        else:
+            same_rest &= x == y
+    check(same_rest and bodies_ok and any(x["provider"] == o for x in old),
+          "reasoning {max_tokens: 16000}: only that judge's requests change, and in its bodies only reasoning")
 
 
 def key_leaks(out, printed):

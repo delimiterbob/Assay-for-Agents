@@ -6,12 +6,13 @@ polls it and reads the results back in one normalized shape. See base.py for the
   anthropic  the Claude API through the official `anthropic` SDK (Message Batches). Tested.
   openai     the OpenAI Batch API on /v1/responses through the official `openai` SDK. Built from OpenAI's docs,
              not yet run against the live API.
-  openrouter OpenRouter's REST API (batch or sync, on /v1/responses) through the standard library. Built from
-             OpenRouter's docs, not yet run against the live API.
+  openrouter OpenRouter's REST API (batch or sync, on /v1/responses) through the standard library. Tested live
+             (Dec 2026) in sync and batch mode with Anthropic, OpenAI and Google models on the fixture team.
   fake       offline: replays answers from a file or writes schema-valid placeholders. For tests.
 
 Prices are in assay/prices.json, one row per provider and model. An OpenRouter model with no row there is priced
-from OpenRouter's model list at the dry run (stage3_api.py, stage3/openrouter_prices.json).
+from OpenRouter's model list at the dry run (stage3_api.py, stage3/openrouter_prices.json), with its batch price from
+the list's "<model>:batch" entry. stage3_api.py prices an OpenRouter judge in sync mode at the list price.
 """
 import json
 import os
@@ -47,7 +48,8 @@ def get(name):
 def judge(value, default_model, override=None):
     """A review_models entry as {"provider": ..., "model": ...}.
     A plain string (or nothing) is an Anthropic model, with the short names in MODEL_ALIASES.
-    An openrouter judge also carries its options, with defaults: mode ("batch" or "sync"), zdr and data_collection.
+    An openrouter judge also carries its options, with defaults: mode ("batch" or "sync"), zdr and data_collection,
+    and reasoning when the config sets it.
     `override` (for example "fake") replaces the provider and keeps the model name (and any options)."""
     if value is None or value == "":
         out = {"provider": DEFAULT_PROVIDER, "model": default_model}
@@ -70,6 +72,15 @@ def judge(value, default_model, override=None):
         out["provider"] = override
     get(out["provider"])   # stops on an unknown provider
     return out
+
+
+def as_recorded(j):
+    """A judge as a manifest records it: an openrouter judge gets its effective reasoning option (the default when
+    the config does not set one). Requests never carry the default, so a default judge's requests are unchanged."""
+    if j.get("provider") == "openrouter" and "reasoning" not in j:
+        from . import openrouter_provider
+        return dict(j, reasoning=dict(openrouter_provider.REASONING_DEFAULT))
+    return dict(j)
 
 
 def judges(cfg, override=None):

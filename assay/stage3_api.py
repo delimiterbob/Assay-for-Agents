@@ -7,7 +7,7 @@ Requests are built in a neutral form (req) and turned into each provider's paylo
   openai     the Batch API on /v1/responses, strict json_schema output, reasoning effort "high". Built from the docs,
              not yet run against the live API.
   openrouter OpenRouter's REST API through the standard library: a batch on /v1/responses, or sync requests one at
-             a time (judge option "mode"). Built from the docs, not yet run against the live API.
+             a time (judge option "mode"). Tested live (Dec 2026) in sync and batch mode.
   fake       offline replay or schema-valid placeholders, for tests (--provider-override fake).
 Each judge role (review_models.primary and .second) can use a different provider. Batches cannot set fallbacks, and
 a refusal or an empty answer is logged as a problem: the reviewing model is never swapped.
@@ -17,6 +17,7 @@ OPENAI_API_KEY), or for OpenRouter read from OPENROUTER_API_KEY only to build ea
 Keys are never printed, logged, saved or copied into another variable name.
 Prices: assay/prices.json, per provider and model. An OpenRouter model with no row there is priced at the dry run
 from OpenRouter's model list (GET /models, once), saved to stage3/openrouter_prices.json and reused by later steps.
+An OpenRouter judge in sync mode is priced at the list price, and in batch mode at the batch price (Ctx.price).
 
 Phases (each one batch):
   main     7.3 case reviews (primary model, first_order in batches of 5), second-model reviews of the
@@ -371,13 +372,30 @@ class Ctx:
             PV.price(j["provider"], j["model"], self.prices)   # stops if there is no price basis
         self.id_re = re.compile(self.cfg["id_regex"])
         from providers import fake_provider, openrouter_provider
+        for j in self.judges.values():
+            if j.get("reasoning"):   # an OpenRouter reasoning budget must leave room for every request's answer
+                openrouter_provider.check_reasoning_budget(j["model"], j["reasoning"],
+                                                           min([MAX_TOKENS_DEFAULT] + list(MAX_TOKENS.values())))
         fake_provider.CONFIG.update(store_dir=self.s3("fake_batches"), answers=fake_answers)
-        openrouter_provider.CONFIG.update(store_dir=self.s3("openrouter_sync"))
+        openrouter_provider.CONFIG.update(store_dir=self.s3("openrouter_sync"),
+                                          list_price=lambda m: self.price("openrouter", m, "sync")[:2])
 
-    def price(self, provider, model):
+    def price(self, provider, model, mode=None):
+        """(input $/1M, output $/1M, multiplier) for a model. The multiplier is the row's batch rate, except for an
+        OpenRouter judge in sync mode, which pays the list price (1.0). `mode` is the request's OpenRouter mode; when
+        not given, it is the mode of the OpenRouter judge that uses the model (sync if any such judge is sync)."""
         if provider == "openrouter" and (provider, model) not in self.prices:
             self.openrouter_price(model)
-        return PV.price(provider, model, self.prices)
+        a, b, batch = PV.price(provider, model, self.prices)
+        if provider == "openrouter" and (mode or self.openrouter_mode(model)) == "sync":
+            batch = 1.0
+        return a, b, batch
+
+    def openrouter_mode(self, model):
+        """The mode of the OpenRouter judges that use a model: "sync" if any is sync, else "batch"."""
+        modes = {j.get("mode", "batch") for j in self.judges.values()
+                 if j["provider"] == "openrouter" and j["model"] == model}
+        return "sync" if "sync" in modes else "batch"
 
     def openrouter_price(self, model):
         """An OpenRouter model with no row in prices.json: its row from stage3/openrouter_prices.json, or, in the
@@ -393,9 +411,12 @@ class Ctx:
             from providers import openrouter_provider
             for r in openrouter_provider.fetch_prices([model]):
                 rows[r["model"]] = r
-            dump({"about": "OpenRouter list prices used by this run, from GET /api/v1/models, in USD per 1M tokens. "
-                           "The batch price is not in that list, so batch_discount is 1.0 and estimates err high. "
-                           "Later steps reuse this file; the invoice is the authority.",
+            dump({"about": "OpenRouter prices used by this run, from GET /api/v1/models, in USD per 1M tokens. "
+                           "input_per_1M and output_per_1M are the list prices. batch_discount is the batch price "
+                           "over the list price, from the model's \":batch\" entry in that list (1.0 where there is "
+                           "none, so a batch estimate errs high). A judge in sync mode is priced at the list price, "
+                           "a judge in batch mode at the list price times batch_discount. Later steps reuse this "
+                           "file; the invoice is the authority.",
                   "fetched_at": max(r["fetched_at"] for r in rows.values()),
                   "prices": [rows[k] for k in sorted(rows)]}, p_)
         for m, r in rows.items():
@@ -757,10 +778,16 @@ def step_build(cx, phase, a):
 
 
 # ---------------------------------------------------------------- cost
-def cost(cx, provider, model, inp, out):
-    """Estimated batch cost from prices.json."""
-    a, b, batch = cx.price(provider, model)
+def cost(cx, provider, model, inp, out, mode=None):
+    """Estimated cost from prices.json, at the batch rate (or, for an OpenRouter judge in sync mode, the list
+    price)."""
+    a, b, batch = cx.price(provider, model, mode)
     return batch * (inp * a + out * b) / 1e6
+
+
+def req_mode(r):
+    """An OpenRouter request's mode ("batch" or "sync"), or None for a request with no options."""
+    return (r.get("provider_options") or {}).get("mode")
 
 
 def pricing_used(cx, rows=()):
@@ -770,6 +797,8 @@ def pricing_used(cx, rows=()):
     for prov, model in sorted(keys):
         a, b, batch = cx.price(prov, model)
         out["%s/%s" % (prov, model)] = {"input_per_1M": a, "output_per_1M": b, "batch_discount": batch}
+        if prov == "openrouter":   # the multiplier above is the mode's: the batch rate, or 1.0 in sync mode
+            out["%s/%s" % (prov, model)]["mode"] = cx.openrouter_mode(model)
     return out
 
 
@@ -782,7 +811,7 @@ def count_rows(cx, clients, reqs):
         out = OUT_ALLOW[r["kind"]] * len(r["cases"])
         rows.append({"custom_id": r["custom_id"], "kind": r["kind"], "provider": r["provider"], "model": r["model"],
                      "cases": len(r["cases"]), "input_tokens": n, "count": how, "output_allowance": out,
-                     "est_usd": round(cost(cx, r["provider"], r["model"], n, out), 4)})
+                     "est_usd": round(cost(cx, r["provider"], r["model"], n, out, req_mode(r)), 4)})
         if prov.count_delay_s:
             time.sleep(prov.count_delay_s)
     return rows
@@ -858,9 +887,10 @@ def worst_case_rows(clients, cx):
     d1 = json.load(open(p1, encoding="utf-8")) if os.path.exists(p1) else None
     s4 = d1["phases"]["stage4"]["worst_case"]["est_usd"] if d1 else None
     base = phase1_primary(d1)
-    a0, b0, _ = cx.price(base["provider"], base["model"])
-    a1, b1, _ = cx.price(cx.judges["primary"]["provider"], cx.judges["primary"]["model"])
-    ratio = max(a1 / a0, b1 / b0) if a0 and b0 else 1.0
+    a0, b0, m0 = cx.price(base["provider"], base["model"], base.get("mode"))
+    a1, b1, m1 = cx.price(cx.judges["primary"]["provider"], cx.judges["primary"]["model"])
+    # the multipliers count too: an OpenRouter primary in sync mode pays the list price, not a batch rate
+    ratio = max(a1 * m1 / (a0 * m0), b1 * m1 / (b0 * m0)) if a0 and b0 and m0 else 1.0
     t["stage4_bound_from_phase1_usd_as_priced"] = s4
     t["stage4_bound_phase1_primary"] = base
     s4 = round(s4 * ratio, 4) if s4 is not None else None
@@ -1032,7 +1062,7 @@ def step_collect(cx, phase, a):
             billed = (ui.get("input_tokens") or 0) + (ui.get("output_tokens") or 0) > 0 or ui.get("reported_cost_usd")
             if res["stop"] != "error" or billed:
                 # an error row that reports tokens was billed (an OpenRouter model mismatch, for example): log it
-                usd = prov.cost_usd(ui, cx.price(x["provider"], r["model"]))
+                usd = prov.cost_usd(ui, cx.price(x["provider"], r["model"], req_mode(r)))
                 usage.append(dict(ui, custom_id=cid_, provider=x["provider"], model=res["model"], phase=phase,
                                   kind=r["kind"], cost_usd=round(usd, 6)))
             if res["stop"] == "error":
