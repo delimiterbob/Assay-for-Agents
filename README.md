@@ -2,7 +2,7 @@
 
 **Is your AI agent team doing well, or struggling? An evaluator that gives an answer you can rerun and check.**
 
-[![tests](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3.2](https://img.shields.io/badge/version-0.3.2-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![tests](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/delimiterbob/Assay-for-Agents/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Version 0.3.3](https://img.shields.io/badge/version-0.3.3-informational) ![Method v1.4](https://img.shields.io/badge/method-v1.4-informational) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
 > **Status:** early, and used on one real team so far. The Anthropic provider has run in production. The OpenRouter provider has been tested live on the invented fixture team. The OpenAI provider is tested offline only. See [LIMITATIONS.md](LIMITATIONS.md).
 
@@ -54,9 +54,9 @@ Most evaluators ask you to trust the judge. This one tests the judge on every ru
 | Case reviewers catch planted known failures | 5 of 5 (after a fix; 0 of 5 before it) |
 | Deep-dive reviewers on planted test cases | 9 of 9 |
 | Second judge agrees on confirmed escaped bugs | 18 of 20 |
-| Every number in the report traced to a source | 142 of 142 |
+| Every number in the report traced to a source | 142 checked, 0 unmatched |
 
-When the two judges disagree too much, the test reads Inconclusive, whatever its rate. [Trust and validity](docs/explanation/trust-and-validity.md) lists each threat to validity and what handles it.
+The exact figures and fingerprints of each frozen snapshot are in [evidence/first-team/](evidence/first-team/). When the two judges disagree too much, the test reads Inconclusive, whatever its rate. [Trust and validity](docs/explanation/trust-and-validity.md) lists each threat to validity and what handles it.
 
 ## What it costs
 

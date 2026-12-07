@@ -4,7 +4,7 @@ title: "Assay for Agents: a work evaluator for AI agent teams"
 type: software
 authors:
   - name: "The Assay for Agents contributors"
-version: "0.3.2"
+version: "0.3.3"
 date-released: "2026-12-07"
 license: MIT
 repository-code: "https://github.com/delimiterbob/Assay-for-Agents"

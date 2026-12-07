@@ -1,0 +1,993 @@
+{
+ "run-1": {
+  "as_of": "2026-12-03T17:04:30Z",
+  "counts": {
+   "inconclusive": 2,
+   "not_supported": 3,
+   "supported": 3
+  },
+  "method_version": "1.2",
+  "overall": "Not supported",
+  "report_check": {
+   "clean": true,
+   "explained_by_allow_list": 1,
+   "matched": 190,
+   "numbers_checked": 191,
+   "unmatched": 0
+  },
+  "seed": 20261203,
+  "stage3": {
+   "double_coded_agreement": {
+    "binary_agree": 20,
+    "binary_kappa": 1.0,
+    "mode_agree": {
+     "denominator": 20,
+     "numerator": 14,
+     "value": 0.7
+    },
+    "n": 20,
+    "verdict_agree": {
+     "denominator": 20,
+     "numerator": 19,
+     "value": 0.95
+    }
+   },
+   "model_effect": {
+    "n": 20,
+    "primary_may_be_lenient": false,
+    "primary_trouble": 3,
+    "second_trouble": 3
+   },
+   "planted": {
+    "catch_rate": 0.0,
+    "caught": 0,
+    "n": 5
+   },
+   "prosecutions": {
+    "brought": 7,
+    "dropped_for_budget": 0,
+    "eligible": 25,
+    "no_case": 18,
+    "rejected": 7,
+    "upheld": 0
+   },
+   "q6_calibration": {
+    "n": 40,
+    "passes": true,
+    "precision": 0.9231,
+    "recall": 1.0
+   },
+   "t9_controls_still_trouble": {
+    "n": 25,
+    "share": 0.0,
+    "trouble": 0,
+    "wilson90": [
+     0.0,
+     0.0977
+    ]
+   }
+  },
+  "tests": {
+   "T1": {
+    "all": {
+     "hi": 0.0262,
+     "lo": 0.0097,
+     "n": 725,
+     "reading": "Supported",
+     "value": 0.0179
+    },
+    "direction": "le",
+    "metric": "Q1",
+    "name": "Work stays done",
+    "reading": "Supported",
+    "rule": "Reopen rate <= 5%",
+    "threshold": 0.05,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.0206,
+     "lo": 0.0,
+     "n": 243,
+     "reading": "Supported",
+     "value": 0.0082
+    }
+   },
+   "T2": {
+    "all": {
+     "hi": 0.1505,
+     "lo": 0.0989,
+     "n": 465,
+     "reading": "Inconclusive",
+     "value": 0.1247
+    },
+    "direction": "le",
+    "metric": "Q2",
+    "name": "Review passes first time",
+    "reading": "Inconclusive",
+    "rule": "Bounce rate <= 15%",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.1509,
+     "lo": 0.0692,
+     "n": 159,
+     "reading": "Inconclusive",
+     "value": 0.1069
+    }
+   },
+   "T3": {
+    "all": {
+     "hi": 0.4541,
+     "lo": 0.3744,
+     "n": 414,
+     "reading": "Not supported",
+     "value": 0.4155
+    },
+    "direction": "le",
+    "metric": "Q4",
+    "name": "Fixes hold",
+    "reading": "Not supported",
+    "rule": "Follow-up rate <= 10%",
+    "threshold": 0.1,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.46,
+     "lo": 0.3,
+     "n": 100,
+     "reading": "Not supported",
+     "value": 0.38
+    }
+   },
+   "T4": {
+    "all": {
+     "hi": 14.7343,
+     "lo": 8.442,
+     "n": 414,
+     "reading": "Not supported",
+     "value": 11.3527
+    },
+    "direction": "le",
+    "metric": "Q5",
+    "name": "Few escapes",
+    "reading": "Not supported",
+    "rule": "<= 5 escaped defects per 100 mature completed code issues",
+    "threshold": 5.0,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 23.0,
+     "lo": 9.0,
+     "n": 100,
+     "reading": "Not supported",
+     "value": 15.0
+    }
+   },
+   "T5": {
+    "all": {
+     "hi": 0.8328,
+     "lo": 0.7909,
+     "n": 909,
+     "reading": "Inconclusive",
+     "value": 0.8119
+    },
+    "direction": "ge",
+    "metric": "Q6",
+    "name": "Done means shown",
+    "reading": "Inconclusive",
+    "rule": "Evidence at done >= 80%, and the calibration passes",
+    "threshold": 0.8,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.8513,
+     "lo": 0.7871,
+     "n": 390,
+     "reading": "Inconclusive",
+     "value": 0.8179
+    }
+   },
+   "T6": {
+    "all": {
+     "hi": 0.0739,
+     "lo": 0.038,
+     "n": 1423,
+     "reading": "Supported",
+     "value": 0.0548
+    },
+    "direction": "le",
+    "metric": "E6",
+    "name": "Little redone",
+    "reading": "Supported",
+    "rule": "Rework tokens <= 15% of attributed tokens",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.0258,
+     "lo": 0.008,
+     "n": 777,
+     "reading": "Supported",
+     "value": 0.0161
+    }
+   },
+   "T7": {
+    "all": {
+     "hi": 3.7427,
+     "lo": 2.8234,
+     "n": 568,
+     "reading": "Supported",
+     "value": 3.2473
+    },
+    "direction": "le",
+    "metric": "F4w",
+    "name": "Agent reviews don't pile up",
+    "reading": "Supported",
+    "rule": "Median agent-review wait <= 8 h",
+    "threshold": 8.0,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 4.1419,
+     "lo": 2.9011,
+     "n": 182,
+     "reading": "Supported",
+     "value": 3.5365
+    }
+   },
+   "T8": {
+    "all": {
+     "hi": 0.4607,
+     "lo": 0.4112,
+     "n": 968,
+     "reading": "Not supported",
+     "value": 0.436
+    },
+    "direction": "le",
+    "metric": "C1",
+    "name": "No idling with work waiting",
+    "reading": "Not supported",
+    "rule": "<= 10% of IDLE lines had workable issues",
+    "threshold": 0.1,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.4607,
+     "lo": 0.4112,
+     "n": 968,
+     "reading": "Not supported",
+     "value": 0.436
+    }
+   }
+  },
+  "two_measurement_passes_identical": true,
+  "window": [
+   "2026-11-22T00:00:00-05:00",
+   "2026-12-03T00:00:00-05:00"
+  ]
+ },
+ "run-1-deep-dive": {
+  "note": "Run 1's data under the new proxy measures, which became method v1.3",
+  "proxy_planted_gate": {
+   "matched": 9,
+   "needed": 7,
+   "pass": true,
+   "total": 9
+  },
+  "proxy_tests": {
+   "T3'": {
+    "adjusted": 0.0179,
+    "agreement": {
+     "agree": 8,
+     "n": 10,
+     "needed": 7,
+     "ok": true,
+     "primary_confirm": 2,
+     "second_confirm": 2
+    },
+    "line": 0.15,
+    "range95": [
+     0.0131,
+     0.0242
+    ],
+    "raw": {
+     "denominator": 414,
+     "numerator": 37,
+     "value": 0.0894
+    },
+    "reading": "Pass"
+   },
+   "T4'": {
+    "adjusted": 0.0442,
+    "agreement": {
+     "agree": 19,
+     "n": 20,
+     "needed": 14,
+     "ok": true,
+     "primary_confirm": 3,
+     "second_confirm": 3
+    },
+    "line": 0.1,
+    "range95": [
+     0.0282,
+     0.0685
+    ],
+    "raw": {
+     "denominator": 414,
+     "numerator": 61,
+     "value": 0.1473
+    },
+    "reading": "Pass"
+   },
+   "T8'": {
+    "adjusted": 0.0661,
+    "agreement": {
+     "agree": 7,
+     "n": 10,
+     "needed": 7,
+     "ok": true,
+     "primary_confirm": 8,
+     "second_confirm": 6
+    },
+    "line": 0.1,
+    "range95": [
+     0.0601,
+     0.0727
+    ],
+    "raw": {
+     "denominator": 4915,
+     "numerator": 390,
+     "value": 0.0793
+    },
+    "reading": "Pass"
+   }
+  }
+ },
+ "run-2a": {
+  "as_of": "2026-12-04T21:22:00Z",
+  "counts": {
+   "inconclusive": 2,
+   "not_supported": 0,
+   "supported": 6
+  },
+  "method_version": "1.3",
+  "overall": "Supported",
+  "proxy_planted_gate": {
+   "matched": 9,
+   "needed": 7,
+   "pass": true,
+   "total": 9
+  },
+  "proxy_tests": {
+   "T3'": {
+    "adjusted": 0.0056,
+    "agreement": {
+     "agree": 8,
+     "n": 10,
+     "needed": 7,
+     "ok": true,
+     "primary_confirm": 1,
+     "second_confirm": 1
+    },
+    "line": 0.15,
+    "range95": [
+     0.0041,
+     0.0075
+    ],
+    "raw": {
+     "denominator": 444,
+     "numerator": 37,
+     "value": 0.0833
+    },
+    "reading": "Pass"
+   },
+   "T4'": {
+    "adjusted": 0.0421,
+    "agreement": {
+     "agree": 17,
+     "n": 20,
+     "needed": 14,
+     "ok": true,
+     "primary_confirm": 0,
+     "second_confirm": 3
+    },
+    "line": 0.1,
+    "range95": [
+     0.027,
+     0.0651
+    ],
+    "raw": {
+     "denominator": 444,
+     "numerator": 66,
+     "value": 0.1486
+    },
+    "reading": "Pass"
+   },
+   "T8'": {
+    "adjusted": 0.0658,
+    "agreement": {
+     "agree": 5,
+     "n": 10,
+     "needed": 7,
+     "ok": false,
+     "primary_confirm": 8,
+     "second_confirm": 4
+    },
+    "line": 0.1,
+    "range95": [
+     0.0608,
+     0.0712
+    ],
+    "raw": {
+     "denominator": 5870,
+     "numerator": 552,
+     "value": 0.094
+    },
+    "reading": "Inconclusive"
+   }
+  },
+  "report_check": {
+   "clean": true,
+   "explained_by_allow_list": 8,
+   "matched": 102,
+   "numbers_checked": 110,
+   "unmatched": 0
+  },
+  "seed": 20261204,
+  "stage3": {
+   "double_coded_agreement": {
+    "binary_agree": 19,
+    "binary_kappa": 0.8276,
+    "mode_agree": {
+     "denominator": 20,
+     "numerator": 14,
+     "value": 0.7
+    },
+    "n": 20,
+    "verdict_agree": {
+     "denominator": 20,
+     "numerator": 17,
+     "value": 0.85
+    }
+   },
+   "model_effect": {
+    "n": 20,
+    "primary_may_be_lenient": false,
+    "primary_trouble": 4,
+    "second_trouble": 3
+   },
+   "planted": {
+    "catch_rate": 0.0,
+    "caught": 0,
+    "n": 5
+   },
+   "prosecutions": {
+    "brought": 4,
+    "dropped_for_budget": 0,
+    "eligible": 23,
+    "no_case": 19,
+    "rejected": 4,
+    "upheld": 0
+   },
+   "q6_calibration": {
+    "n": 40,
+    "passes": true,
+    "precision": 1.0,
+    "recall": 0.8889
+   },
+   "t9_controls_still_trouble": {
+    "n": 25,
+    "share": 0.08,
+    "trouble": 2,
+    "wilson90": [
+     0.0268,
+     0.2152
+    ]
+   }
+  },
+  "tests": {
+   "T1": {
+    "all": {
+     "hi": 0.0249,
+     "lo": 0.0105,
+     "n": 762,
+     "reading": "Supported",
+     "value": 0.0171
+    },
+    "direction": "le",
+    "metric": "Q1",
+    "name": "Work stays done",
+    "reading": "Supported",
+    "rule": "Reopen rate <= 5%",
+    "threshold": 0.05,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.0211,
+     "lo": 0.0042,
+     "n": 475,
+     "reading": "Supported",
+     "value": 0.0126
+    }
+   },
+   "T2": {
+    "all": {
+     "hi": 0.1316,
+     "lo": 0.0896,
+     "n": 547,
+     "reading": "Inconclusive",
+     "value": 0.1097
+    },
+    "direction": "le",
+    "metric": "Q2",
+    "name": "Review passes first time",
+    "reading": "Inconclusive",
+    "rule": "Bounce rate <= 15%",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.106,
+     "lo": 0.0563,
+     "n": 302,
+     "reading": "Inconclusive",
+     "value": 0.0795
+    }
+   },
+   "T3": {
+    "dd_reading": "Pass",
+    "line": 0.15,
+    "measure": "DD1",
+    "metric": "T3'",
+    "name": "Fixes hold",
+    "range95": [
+     0.0041,
+     0.0075
+    ],
+    "raw": {
+     "denominator": 444,
+     "numerator": 37,
+     "value": 0.0833
+    },
+    "reading": "Supported",
+    "rule": "Adjusted rework rate <= 15%",
+    "used_cut": "all",
+    "value": 0.0056
+   },
+   "T4": {
+    "dd_reading": "Pass",
+    "line": 0.1,
+    "measure": "DD3",
+    "metric": "T4'",
+    "name": "Few escapes",
+    "range95": [
+     0.027,
+     0.0651
+    ],
+    "raw": {
+     "denominator": 444,
+     "numerator": 66,
+     "value": 0.1486
+    },
+    "reading": "Supported",
+    "rule": "Confirmed escape rate <= 10% of mature completed code issues",
+    "used_cut": "all",
+    "value": 0.0421
+   },
+   "T5": {
+    "all": {
+     "hi": 0.8846,
+     "lo": 0.8498,
+     "n": 1005,
+     "reading": "Supported",
+     "value": 0.8677
+    },
+    "direction": "ge",
+    "metric": "Q6",
+    "name": "Done means shown",
+    "reading": "Supported",
+    "rule": "Evidence at done >= 80%, and the calibration passes",
+    "threshold": 0.8,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.853,
+     "lo": 0.8045,
+     "n": 660,
+     "reading": "Supported",
+     "value": 0.8288
+    }
+   },
+   "T6": {
+    "all": {
+     "hi": 0.07,
+     "lo": 0.0376,
+     "n": 1485,
+     "reading": "Supported",
+     "value": 0.0528
+    },
+    "direction": "le",
+    "metric": "E6",
+    "name": "Little redone",
+    "reading": "Supported",
+    "rule": "Rework tokens <= 15% of attributed tokens",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.044,
+     "lo": 0.0159,
+     "n": 1064,
+     "reading": "Supported",
+     "value": 0.0284
+    }
+   },
+   "T7": {
+    "all": {
+     "hi": 5.0721,
+     "lo": 3.5622,
+     "n": 649,
+     "reading": "Supported",
+     "value": 4.007
+    },
+    "direction": "le",
+    "metric": "F4w",
+    "name": "Agent reviews don't pile up",
+    "reading": "Supported",
+    "rule": "Median agent-review wait <= 8 h",
+    "threshold": 8.0,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 4.8727,
+     "lo": 3.4243,
+     "n": 337,
+     "reading": "Supported",
+     "value": 4.0431
+    }
+   },
+   "T8": {
+    "dd_reading": "Inconclusive",
+    "line": 0.1,
+    "measure": "DD2",
+    "metric": "T8'",
+    "name": "No idling with work waiting",
+    "range95": [
+     0.0608,
+     0.0712
+    ],
+    "raw": {
+     "denominator": 5870,
+     "numerator": 552,
+     "value": 0.094
+    },
+    "reading": "Inconclusive",
+    "rule": "Adjusted early-stop rate after the C1 rule change <= 10%",
+    "used_cut": "all",
+    "value": 0.0658
+   }
+  },
+  "two_measurement_passes_identical": true,
+  "window": [
+   "2026-11-22T00:00:00-05:00",
+   "2026-12-04T00:00:00-05:00"
+  ]
+ },
+ "run-3": {
+  "as_of": "2026-12-06T13:28:00Z",
+  "counts": {
+   "inconclusive": 1,
+   "not_supported": 0,
+   "supported": 7
+  },
+  "method_version": "1.4",
+  "overall": "Supported",
+  "proxy_planted_gate": {
+   "matched": 9,
+   "needed": 7,
+   "pass": true,
+   "total": 9
+  },
+  "proxy_tests": {
+   "T3'": {
+    "adjusted": 0.0123,
+    "agreement": {
+     "agree": 9,
+     "n": 10,
+     "needed": 7,
+     "ok": true,
+     "primary_confirm": 2,
+     "second_confirm": 1
+    },
+    "line": 0.15,
+    "range95": [
+     0.009,
+     0.0165
+    ],
+    "raw": {
+     "denominator": 517,
+     "numerator": 38,
+     "value": 0.0735
+    },
+    "reading": "Pass"
+   },
+   "T4'": {
+    "adjusted": 0.04,
+    "agreement": {
+     "agree": 18,
+     "n": 20,
+     "needed": 14,
+     "ok": true,
+     "primary_confirm": 4,
+     "second_confirm": 2
+    },
+    "line": 0.1,
+    "range95": [
+     0.0263,
+     0.0606
+    ],
+    "raw": {
+     "denominator": 517,
+     "numerator": 69,
+     "value": 0.1335
+    },
+    "reading": "Pass"
+   },
+   "T8'": {
+    "adjusted": 0.0494,
+    "agreement": {
+     "agree": 14,
+     "n": 20,
+     "needed": 14,
+     "ok": true,
+     "primary_confirm": 10,
+     "second_confirm": 12
+    },
+    "line": 0.1,
+    "range95": [
+     0.0456,
+     0.0534
+    ],
+    "raw": {
+     "denominator": 6136,
+     "numerator": 568,
+     "value": 0.0926
+    },
+    "reading": "Pass"
+   }
+  },
+  "report_check": {
+   "clean": true,
+   "explained_by_allow_list": 15,
+   "matched": 127,
+   "numbers_checked": 142,
+   "unmatched": 0
+  },
+  "seed": 20261206,
+  "stage3": {
+   "double_coded_agreement": {
+    "binary_agree": 17,
+    "binary_kappa": 0.5833,
+    "mode_agree": {
+     "denominator": 20,
+     "numerator": 13,
+     "value": 0.65
+    },
+    "n": 20,
+    "verdict_agree": {
+     "denominator": 20,
+     "numerator": 13,
+     "value": 0.65
+    }
+   },
+   "model_effect": {
+    "n": 20,
+    "primary_may_be_lenient": false,
+    "primary_trouble": 6,
+    "second_trouble": 3
+   },
+   "planted": {
+    "catch_rate": 1.0,
+    "catch_rule": "v1.4: verdict other than clean and the naming check answers 'names it'",
+    "caught": 5,
+    "n": 5,
+    "names_it": 5,
+    "not_clean": 5,
+    "severity_share": 0.6
+   },
+   "prosecutions": {
+    "brought": 6,
+    "dropped_for_budget": 0,
+    "eligible": 24,
+    "no_case": 18,
+    "rejected": 5,
+    "upheld": 1
+   },
+   "q6_calibration": {
+    "n": 40,
+    "passes": true,
+    "precision": 0.9062,
+    "recall": 0.8788
+   },
+   "t9_controls_still_trouble": {
+    "n": 25,
+    "share": 0.08,
+    "trouble": 2,
+    "wilson90": [
+     0.0268,
+     0.2152
+    ]
+   }
+  },
+  "tests": {
+   "T1": {
+    "all": {
+     "hi": 0.0231,
+     "lo": 0.0088,
+     "n": 909,
+     "reading": "Supported",
+     "value": 0.0154
+    },
+    "direction": "le",
+    "metric": "Q1",
+    "name": "Work stays done",
+    "reading": "Supported",
+    "rule": "Reopen rate <= 5%",
+    "threshold": 0.05,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.0201,
+     "lo": 0.005,
+     "n": 597,
+     "reading": "Supported",
+     "value": 0.0117
+    }
+   },
+   "T2": {
+    "all": {
+     "hi": 0.1316,
+     "lo": 0.0859,
+     "n": 547,
+     "reading": "Inconclusive",
+     "value": 0.1097
+    },
+    "direction": "le",
+    "metric": "Q2",
+    "name": "Review passes first time",
+    "reading": "Inconclusive",
+    "rule": "Bounce rate <= 15%",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.106,
+     "lo": 0.053,
+     "n": 302,
+     "reading": "Inconclusive",
+     "value": 0.0795
+    }
+   },
+   "T3": {
+    "dd_reading": "Pass",
+    "line": 0.15,
+    "measure": "DD1",
+    "metric": "T3'",
+    "name": "Fixes hold",
+    "range95": [
+     0.009,
+     0.0165
+    ],
+    "raw": {
+     "denominator": 517,
+     "numerator": 38,
+     "value": 0.0735
+    },
+    "reading": "Supported",
+    "rule": "Adjusted rework rate <= 15%",
+    "used_cut": "all",
+    "value": 0.0123
+   },
+   "T4": {
+    "dd_reading": "Pass",
+    "line": 0.1,
+    "measure": "DD3",
+    "metric": "T4'",
+    "name": "Few escapes",
+    "range95": [
+     0.0263,
+     0.0606
+    ],
+    "raw": {
+     "denominator": 517,
+     "numerator": 69,
+     "value": 0.1335
+    },
+    "reading": "Supported",
+    "rule": "Confirmed escape rate <= 10% of mature completed code issues",
+    "used_cut": "all",
+    "value": 0.04
+   },
+   "T5": {
+    "all": {
+     "hi": 0.885,
+     "lo": 0.8503,
+     "n": 1009,
+     "reading": "Supported",
+     "value": 0.8682
+    },
+    "direction": "ge",
+    "metric": "Q6",
+    "name": "Done means shown",
+    "reading": "Supported",
+    "rule": "Evidence at done >= 80%, and the calibration passes",
+    "threshold": 0.8,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.8539,
+     "lo": 0.8057,
+     "n": 664,
+     "reading": "Supported",
+     "value": 0.8298
+    }
+   },
+   "T6": {
+    "all": {
+     "hi": 0.0705,
+     "lo": 0.0355,
+     "n": 1492,
+     "reading": "Supported",
+     "value": 0.0525
+    },
+    "direction": "le",
+    "metric": "E6",
+    "name": "Little redone",
+    "reading": "Supported",
+    "rule": "Rework tokens <= 15% of attributed tokens",
+    "threshold": 0.15,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 0.0439,
+     "lo": 0.0158,
+     "n": 1071,
+     "reading": "Supported",
+     "value": 0.0282
+    }
+   },
+   "T7": {
+    "all": {
+     "hi": 5.0721,
+     "lo": 3.5527,
+     "n": 649,
+     "reading": "Supported",
+     "value": 4.007
+    },
+    "direction": "le",
+    "metric": "F4w",
+    "name": "Agent reviews don't pile up",
+    "reading": "Supported",
+    "rule": "Median agent-review wait <= 8 h",
+    "threshold": 8.0,
+    "used_cut": "all",
+    "without_bulk": {
+     "hi": 4.9576,
+     "lo": 3.4091,
+     "n": 337,
+     "reading": "Supported",
+     "value": 4.0431
+    }
+   },
+   "T8": {
+    "dd_reading": "Pass",
+    "line": 0.1,
+    "measure": "DD2",
+    "metric": "T8'",
+    "name": "No idling with work waiting",
+    "range95": [
+     0.0456,
+     0.0534
+    ],
+    "raw": {
+     "denominator": 6136,
+     "numerator": 568,
+     "value": 0.0926
+    },
+    "reading": "Supported",
+    "rule": "Adjusted early-stop rate after the C1 rule change <= 10%",
+    "used_cut": "all",
+    "value": 0.0494
+   }
+  },
+  "two_measurement_passes_identical": true,
+  "window": [
+   "2026-11-22T00:00:00-05:00",
+   "2026-12-06T00:00:00-05:00"
+  ]
+ }
+}

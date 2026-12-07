@@ -4,7 +4,7 @@
 
 **The short version.** You can grade an AI agent team the way a careful auditor grades a human team. Freeze the evidence, let code do all the counting, let models judge single cases, and test the judges on known failures before you trust them.
 
-The biggest risk is measuring activity instead of outcomes. In our first run, normal work patterns such as follow-up commits and status messages looked like failure, and the verdict came out wrong. Once the tests measured confirmed problems, the verdict held steady across three runs on two different snapshots.
+The biggest risk is measuring activity instead of outcomes. In our first run, normal work patterns such as follow-up commits and status messages looked like failure, and the verdict came out wrong. Once the tests measured confirmed problems, the verdict held steady: Supported on run 1's data re-read, and on each of the next two runs, each with its own snapshot.
 
 ## Key takeaways
 

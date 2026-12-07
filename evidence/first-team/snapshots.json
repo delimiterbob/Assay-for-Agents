@@ -1,0 +1,160 @@
+{
+ "run-1": {
+  "as_of": "2026-12-03T17:04:30Z",
+  "extractor_version": "1.0",
+  "files": {
+   "branches.json": {
+    "bytes": 142883,
+    "rows": 1027,
+    "sha256": "2d74b27cd8779d60920e4f07c40b4746437dac922ffeb991f41de107a6640280"
+   },
+   "commits.jsonl": {
+    "bytes": 2883776,
+    "rows": 2620,
+    "sha256": "129df30e1e0092e293d779eecb37833dfeb688daba3ed71f3579b215ab5588b4"
+   },
+   "context/agent-operating-rules.md": {
+    "bytes": 57408,
+    "rows": null,
+    "sha256": "1fea78de81287c8461bc22eb32c94dd727046c4e1a7e9ba51f835b506e5e0a01"
+   },
+   "context/unit-profile.md": {
+    "bytes": 2332,
+    "rows": null,
+    "sha256": "6bd5d7c86f9dbc57603f7aedc27bcf2e45fc77e6069c5bd4aa48d3fbac8b00db"
+   },
+   "diffs.jsonl.gz": {
+    "bytes": 13149816,
+    "rows": 2525,
+    "sha256": "26b6a05edf1f65ba36f3db032f0b1a672b4eb8c17ddee4c6a400cb095acfbd60"
+   },
+   "issues.jsonl": {
+    "bytes": 21272696,
+    "rows": 1608,
+    "sha256": "965c3787d0c6789ffa44a5c4f564c3c7b056ac7d584fe5a8f01a52b6ae189a41"
+   },
+   "states.json": {
+    "bytes": 731,
+    "rows": 10,
+    "sha256": "4094aefad54055f484fb11b5f3682d896ebc6c864bbe1864c9a2f1eb4aa05bcc"
+   },
+   "turns.csv.gz": {
+    "bytes": 1959072,
+    "rows": 95907,
+    "sha256": "c735d68ecb8a421baf3007777672cb82edc0eb90c012b9bc5e2af77de1c95d14"
+   }
+  }
+ },
+ "run-2a": {
+  "as_of": "2026-12-04T21:22:00Z",
+  "extractor_version": "1.1",
+  "files": {
+   "branches.json": {
+    "bytes": 145305,
+    "rows": 1045,
+    "sha256": "b10111e84a2d477861ce59034903ee1f0570c91cf54b709ef980c469ef6b57ee"
+   },
+   "commits.jsonl": {
+    "bytes": 2936986,
+    "rows": 2669,
+    "sha256": "e21c49efc552c3c63c43ba884220a8506913866415450efaa13176322a19fde6"
+   },
+   "context/agent-operating-rules.md": {
+    "bytes": 59890,
+    "rows": null,
+    "sha256": "96abf82e0000b8f75e878ce1d9b056913a8cf6af72c8255f5948c9a058c4c033"
+   },
+   "context/unit-profile.md": {
+    "bytes": 2332,
+    "rows": null,
+    "sha256": "6bd5d7c86f9dbc57603f7aedc27bcf2e45fc77e6069c5bd4aa48d3fbac8b00db"
+   },
+   "diffs.jsonl.gz": {
+    "bytes": 13273813,
+    "rows": 2574,
+    "sha256": "ef29413f81f24dae7e5793a3de018ac6f967fe7f52d5784fb03dc014439a9e11"
+   },
+   "issues.jsonl": {
+    "bytes": 21595083,
+    "rows": 1628,
+    "sha256": "a75fedcad240c30dba32e0bf878c85e47ca7e4fe4a7c8378516a3a2d04ea232d"
+   },
+   "provenance.jsonl.gz": {
+    "bytes": 68523,
+    "rows": 2095,
+    "sha256": "6c33bb7dd5941ba1744462159d9ef6cd72c8bccc8ccb4d0cf383971c1996d38d"
+   },
+   "states.json": {
+    "bytes": 731,
+    "rows": 10,
+    "sha256": "4094aefad54055f484fb11b5f3682d896ebc6c864bbe1864c9a2f1eb4aa05bcc"
+   },
+   "turn_ends.csv.gz": {
+    "bytes": 254715,
+    "rows": 10565,
+    "sha256": "d62127fcf1ad9d6d9f2195bb85ea2e9e8345ac9048ad01195a76738e15a6ee85"
+   },
+   "turns.csv.gz": {
+    "bytes": 2003032,
+    "rows": 98052,
+    "sha256": "b09106ee886c8e2cac19ea83faac72582792004154a2be3ba55248e9ce79ded6"
+   }
+  }
+ },
+ "run-3": {
+  "as_of": "2026-12-06T13:28:00Z",
+  "extractor_version": "1.1",
+  "files": {
+   "branches.json": {
+    "bytes": 145305,
+    "rows": 1045,
+    "sha256": "b10111e84a2d477861ce59034903ee1f0570c91cf54b709ef980c469ef6b57ee"
+   },
+   "commits.jsonl": {
+    "bytes": 2936986,
+    "rows": 2669,
+    "sha256": "e21c49efc552c3c63c43ba884220a8506913866415450efaa13176322a19fde6"
+   },
+   "context/agent-operating-rules.md": {
+    "bytes": 59890,
+    "rows": null,
+    "sha256": "96abf82e0000b8f75e878ce1d9b056913a8cf6af72c8255f5948c9a058c4c033"
+   },
+   "context/unit-profile.md": {
+    "bytes": 2332,
+    "rows": null,
+    "sha256": "6bd5d7c86f9dbc57603f7aedc27bcf2e45fc77e6069c5bd4aa48d3fbac8b00db"
+   },
+   "diffs.jsonl.gz": {
+    "bytes": 13273813,
+    "rows": 2574,
+    "sha256": "ef29413f81f24dae7e5793a3de018ac6f967fe7f52d5784fb03dc014439a9e11"
+   },
+   "issues.jsonl": {
+    "bytes": 21633943,
+    "rows": 1630,
+    "sha256": "ca66421c5281e38a58d046f58ce5d447be5817b306fd6560265ce0d5501aefff"
+   },
+   "provenance.jsonl.gz": {
+    "bytes": 68523,
+    "rows": 2095,
+    "sha256": "6c33bb7dd5941ba1744462159d9ef6cd72c8bccc8ccb4d0cf383971c1996d38d"
+   },
+   "states.json": {
+    "bytes": 731,
+    "rows": 10,
+    "sha256": "4094aefad54055f484fb11b5f3682d896ebc6c864bbe1864c9a2f1eb4aa05bcc"
+   },
+   "turn_ends.csv.gz": {
+    "bytes": 260905,
+    "rows": 10808,
+    "sha256": "0dabb6c85ade00b568703ff8f00d9f6b93d83c086c447aa44655e9b70eb52e4b"
+   },
+   "turns.csv.gz": {
+    "bytes": 2028506,
+    "rows": 99279,
+    "sha256": "eea2a1e7c7d86eb83c77d07aec1f7f1cd27270d2c185acbde7ae470d1d6ed7ca"
+   }
+  }
+ }
+}

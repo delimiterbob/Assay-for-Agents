@@ -1,26 +1,26 @@
 # Case study: grading a small company run by AI agents
 
-This is how Assay for Agents was built and tested on its first real team. The team is described in general terms only: no product, people, agent names or tracker IDs. The numbers are rounded, and they come from the run reports.
+This is how Assay for Agents was built and tested on its first real team. The team is described in general terms only: no product, people, agent names or tracker IDs. The numbers are rounded, and they come from the run reports. The exact figures, and fingerprints of each frozen snapshot, are in [evidence/first-team/](../evidence/first-team/).
 
 ## The team
 
 - A small online business whose day-to-day work is done by AI agents.
-- About seven agent roles: engineering, content, product, marketing, finance and operations, plus one that coordinates the others.
+- Eight agent seats: one that coordinates the others, two in engineering, and one each for content, product, marketing, finance and platform design.
 - One human owner, who approves money, launches and rule changes.
 - The work lives in an issue tracker and a git repository. The agents run as long-lived coding-agent sessions and follow a written rulebook.
-- In the two weeks the evaluator looked at, the team closed roughly 1,000 tracker items and made about 2,700 commits.
+- In the two weeks the evaluator looked at, the team closed roughly 1,000 tracker items and made about 1,100 distinct commits. The raw git history held about 2,700 commit rows, but more than half were copies of the same commit from rebases, cherry-picks and backups, which the method counts once.
 
 The owner's question was simple: **is the team struggling, or is it doing well?**
 
 ## Run 1: the method said "Not supported", and the method was wrong
 
-The first version of the method counted activity: follow-up commits on the same files, bugs linked to earlier work, and agent turns that ended with an idle message. Three of the eight tests failed by a wide margin:
+The first version of the method counted activity: follow-up commits on the same files, bugs linked to earlier work, and idle messages posted while work was waiting. Three of the eight tests failed by a wide margin:
 
 | Test | What run 1 counted | Run 1 rate | Pass line |
 |---|---|---|---|
 | Fixes hold | Any later commit on the same files | about 40% | 10% |
 | Few escapes | Any bug linked to earlier work | about 11 per 100 | 5 per 100 |
-| No idling with work waiting | Any turn that ended while work was open | about 48% | 10% |
+| No idling with work waiting | Any idle message posted while the role had startable work | about 44% | 10% |
 
 The overall verdict was **Not supported**.
 
@@ -62,7 +62,7 @@ In the next full run the reviewers caught **5 of 5**, and rated 3 of them seriou
 
 For each test that depends on model judgment, a second model codes a sample of the same cases.
 
-- **A split jury reads Inconclusive.** In one run, the two models agreed on only 5 of 10 early-stop cases. The rate was well under its line, but the test read **Inconclusive**, as the rule requires. Doubling the sample to 20 cost cents. In the next run they agreed on 14 of 20, which is exactly the bar.
+- **A split jury reads Inconclusive.** In one run, the two models agreed on only 5 of 10 early-stop cases. The rate was well under its line, but the test read **Inconclusive**, as the rule requires. The method was changed to double that sample to 20. In the next run they agreed on 14 of 20, which is exactly the bar.
 - **The reviewer model moves the findings, not the verdict.** For the last run the main reviewer was switched to a newer, more capable model, on almost the same data. It found trouble in 6 of 20 double-coded cases where the second model found 3. Agreement between them fell (kappa 0.58, against 0.83 before). The verdict didn't move, because code computes it. The case findings did.
 - **The skeptic found a duplicate.** The early-stop pass rested partly on near-duplicate cases. Counting one repeated item once took agreement to 12 of 18, just under the bar. The report says so.
 
@@ -70,7 +70,7 @@ For each test that depends on model judgment, a second model codes a sample of t
 
 ## What it found about the team
 
-- **The team is not struggling.** Three runs on two different snapshots read Supported: seven tests Supported and one Inconclusive, for a known reason. The tracker can't see a change request made in a comment without a status change, so the review bounce rate is a lower bound.
+- **The team is not struggling.** Every reading under the corrected measures was Supported: run 1's data re-read, and the next two runs, each on its own snapshot. The last run had seven tests Supported and one Inconclusive, and the earlier two had six and two. The last run's Inconclusive has a known reason. The tracker can't see a change request made in a comment without a status change, so the review bounce rate is a lower bound.
 - **One real problem.** One agent role ended about a third of its turns while startable work was waiting, and usually posted no idle notice. That went to the owner as a process fix.
 - **Most first-draft findings got weaker under the skeptic,** and some broke. One "pattern" was a single waiting item counted many times.
 
@@ -80,9 +80,9 @@ For each test that depends on model judgment, a second model codes a sample of t
 |---|---|
 | API cost per full run | about $14, and about $32 with a more expensive reviewer model |
 | Total, including a deep-dive and a test of the judges | about $52 |
-| Estimates from the free dry run | 2 to 3 times the real cost, so the cap was never at risk |
-| Snapshot | about 10 minutes, read-only |
-| Paid reviews | 20 minutes to a few hours, through the batch API |
+| Estimates from the free dry run | 2 to 4 times the real cost, so the cap was never at risk |
+| Snapshot | read-only, taken once per run |
+| Paid reviews | about half an hour to about eight hours, through the batch API |
 
 Every paid run needed the owner's go, typed in the evaluator's own session, and a spend cap.
 

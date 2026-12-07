@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-07
+
+Method v1.4, unchanged. No code changes. A correction release for the first team's published figures.
+
+### Fixed
+- The case study said run 1's idling rate was about 48%. It was 43.6%. The 48% came from running the old code on later snapshots.
+- The case study described that measure as turns that ended while work was open. It counted idle messages posted while the role had startable work.
+- The case study said the team made about 2,700 commits in two weeks. That was the raw row count, with more than half of it copies of the same commits. The method counts about 1,100 distinct commits in the window.
+- The case study said about seven roles. The team had eight seats.
+- The case study said three runs on two snapshots read seven tests Supported and one Inconclusive. Each run had its own snapshot, and only the last run read seven and one. The earlier Supported readings had six and two.
+- `docs/explanation/principles.md` repeated the "two snapshots" error and is fixed too.
+- The case study gave dry-run estimates as 2 to 3 times the real cost. The deep-dive's estimate was 3.6 times, so the range is 2 to 4.
+- The case study's paid review times, about half an hour to about eight hours, now match the run logs. Two figures that the run files don't record were removed: the snapshot's duration and the cost of doubling a sample.
+- VALIDATION said the run 3 report check matched 142 of 142 numbers. 127 matched and 15 were explained in the allow list, with 0 unmatched. The README said the same and is fixed too.
+- VALIDATION said the deep-dive's planted cases were not rerun in run 3. They were, and scored 9 of 9.
+- VALIDATION left run 2a's agreement on escapes and rework, and trouble found by each judge, as n/a. They were 17 of 20, 8 of 10, and 4 of 20 against 3 of 20.
+- VALIDATION described the prosecutor as arguing against trouble. It argues that cases coded clean or minor were real failures.
+- VALIDATION's offline review-stage test count is now 54, as of 0.3.2.
+
+### Added
+- `evidence/first-team/`: each run's snapshot fingerprints (SHA-256, bytes and rows per file) and its summary numbers (test rates, intervals, readings, judge checks and the report check). The team's data itself stays private.
+- A run 1 column in VALIDATION.
+
 ## [0.3.2] - 2026-12-07
 
 Method v1.4, unchanged.
