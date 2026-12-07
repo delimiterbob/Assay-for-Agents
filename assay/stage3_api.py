@@ -1,13 +1,18 @@
-"""Stage 3 and the stage 4 model checks through the Claude API (METHOD v1.3 sections 7.3 to 7.9).
+"""Stage 3 and the stage 4 model checks through a model provider's batch API (METHOD v1.4 sections 7.3 to 7.9).
 
 Covers every model judgment of a full run: the case reviews and the DD1 to DD3 reviews.
-SDK use follows the claude-api skill: Message Batches (50% off), the free token-counting endpoint, adaptive
-thinking, and structured output through output_config.format (json_schema). Batches cannot set fallbacks, and
-a refusal is logged as a problem: the reviewing model is never swapped.
+Requests are built in a neutral form (req) and turned into each provider's payload by assay/providers/:
+  anthropic  Message Batches (50% off), the free token-counting endpoint, adaptive thinking, and structured output
+             through output_config.format (json_schema). Tested.
+  openai     the Batch API on /v1/responses, strict json_schema output, reasoning effort "high". Built from the docs,
+             not yet run against the live API.
+  fake       offline replay or schema-valid placeholders, for tests (--provider-override fake).
+Each judge role (review_models.primary and .second) can use a different provider. Batches cannot set fallbacks, and
+a refusal or an empty answer is logged as a problem: the reviewing model is never swapped.
 
-The key is read by name from the ASSAY_API_KEY environment variable and passed to the client. If it is not set,
-the SDK's own default credentials are used (for example ANTHROPIC_API_KEY). The key is never printed, logged,
-saved or copied into another variable name.
+Keys: each provider's standard credentials, read by its own SDK (ANTHROPIC_API_KEY or an `ant auth login` profile;
+OPENAI_API_KEY). Keys are never printed, logged, saved or copied into another variable name.
+Prices: assay/prices.json, per provider and model.
 
 Phases (each one batch):
   main     7.3 case reviews (primary model, first_order in batches of 5), second-model reviews of the
@@ -19,12 +24,18 @@ Phases (each one batch):
   stage4   7.7 finding skeptics (at most 12, from stage4/findings/FD-*.md) and the 7.8 gaming review.
   retry    resends, once, the cases of one phase that came back with no usable answer (--of <phase>).
 Steps: build, dryrun, send, poll, collect. "send" needs --go (the owner's go for the run) and a dry run under the cap.
+"send" makes one batch per provider (and per model, for providers whose batches hold one model) and records each
+in <phase>_batch.json; "poll" and "collect" follow every batch in that record.
+
+Review order (METHOD 7.4): for the double-coded cases, stage3/review_order.json records, from the seed, which judge
+counts as reviewing first ("primary_first" or "second_first", half each), and every review row carries it.
 
 Planning dry run (before a new snapshot exists): step "plan1" builds every phase from an earlier run's material,
-counts the tokens (free) and writes <out>/stage3/dry_run_phase1.json. It sends nothing.
+counts the tokens and writes <out>/stage3/dry_run_phase1.json. It sends nothing.
 
 Usage:
   python -I stage3_api.py --root <repo root> --unit <unit.json> --run <run> --phase main|adv|judge|stage4|retry --step build|dryrun|send|poll|collect [--of main] [--go]
+         [--provider-override fake] [--fake-answers <custom_id -> answer JSON>]
   python -I stage3_api.py --root <repo root> --unit <unit.json> --step plan1 --run runs/<earlier run> --dd-run runs/<earlier run> --out runs/<next run>
 """
 import argparse
@@ -32,16 +43,17 @@ import csv
 import glob
 import json
 import os
+import random
 import re
 import sys
 import time
 
-MODEL_ALIASES = {"the evaluator's own model": "claude-opus-5-5", "opus": "claude-opus-5-5",
-                 "sonnet": "claude-sonnet-5-5", "fable": "claude-fable-5-2"}
-DEFAULT_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5")   # METHOD 7.9 defaults
-PRICE = {"claude-opus-5-5": (4.00, 20.00), "claude-sonnet-5-5": (2.00, 10.00),
-         "claude-fable-5-2": (8.00, 40.00)}  # $/1M input, output (list prices; check them before a run)
-BATCH = 0.5
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import providers as PV  # noqa: E402
+from providers.base import TERMINAL  # noqa: E402
+
+MODEL_ALIASES = PV.MODEL_ALIASES
+DEFAULT_MODELS = PV.DEFAULT_MODELS   # METHOD 7.9 defaults
 CAP_USD = 25.0
 CHUNK = 5
 MIN_FREE_COMMIT_GB = 2.0
@@ -260,20 +272,16 @@ def answers_schema(kind, dd=None):
 
 
 # ---------------------------------------------------------------- helpers
-KEY_VAR = "ASSAY_API_KEY"
+class Clients:
+    """One client per provider, made on first use with that provider's standard credentials."""
 
+    def __init__(self):
+        self._c = {}
 
-def client():
-    """An API client. The key comes from ASSAY_API_KEY when it is set; otherwise the SDK finds its own default
-    credentials. The key is never printed or stored."""
-    try:
-        import anthropic
-    except ImportError:
-        raise SystemExit("the anthropic SDK cannot be imported: stop (METHOD 7.9)")
-    k = os.environ.get(KEY_VAR)
-    if k:
-        return anthropic.Anthropic(api_key=k, max_retries=6)
-    return anthropic.Anthropic(max_retries=6)
+    def __call__(self, provider):
+        if provider not in self._c:
+            self._c[provider] = PV.get(provider).make_client()
+        return self._c[provider]
 
 
 def free_commit_gb():
@@ -333,7 +341,8 @@ def sort_ids(xs):
 class Ctx:
     """Where to read and write. A full run: run = out = dd_run = the run folder, DD cases in <run>/cases_dd."""
 
-    def __init__(self, root, run, out=None, dd_run=None, dd_cases="cases_dd", unit=None):
+    def __init__(self, root, run, out=None, dd_run=None, dd_cases="cases_dd", unit=None, provider_override=None,
+                 fake_answers=None):
         self.root = root
         self.run = run
         self.out = out or run
@@ -342,13 +351,20 @@ class Ctx:
         if not unit:
             raise SystemExit("--unit <unit.json> is needed")
         self.cfg = json.load(open(unit, encoding="utf-8"))
-        rm = self.cfg.get("review_models") or {}
-        self.primary = MODEL_ALIASES.get(rm.get("primary"), rm.get("primary")) or DEFAULT_MODELS[0]
-        self.second = MODEL_ALIASES.get(rm.get("second"), rm.get("second")) or DEFAULT_MODELS[1]
-        for m in (self.primary, self.second):
-            if m not in PRICE:
-                raise SystemExit("no price basis for review model %r" % m)
+        self.override = provider_override
+        # review_models.primary and .second: a model name (Anthropic) or {"provider": ..., "model": ...}
+        self.judges = PV.judges(self.cfg, provider_override)
+        self.primary = self.judges["primary"]["model"]
+        self.second = self.judges["second"]["model"]
+        self.prices = PV.load_prices()
+        for j in self.judges.values():
+            PV.price(j["provider"], j["model"], self.prices)   # stops if there is no price basis
         self.id_re = re.compile(self.cfg["id_regex"])
+        from providers import fake_provider
+        fake_provider.CONFIG.update(store_dir=self.s3("fake_batches"), answers=fake_answers)
+
+    def price(self, provider, model):
+        return PV.price(provider, model, self.prices)
 
     def sample(self):
         return json.load(open(os.path.join(self.run, "stage3", "sample.json"), encoding="utf-8"))
@@ -371,27 +387,60 @@ def joined(texts, what="case"):
     return "\n\n---\n\n".join([head] + texts)
 
 
-def req(cid, kind, model, cases, system, schema, user, **meta):
-    return dict({"custom_id": cid, "kind": kind, "model": model, "cases": cases, "system": system, "schema": schema,
+def req(cid, kind, judge, cases, system, schema, user, **meta):
+    """A neutral request. `judge` is {"provider": ..., "model": ...} (a plain model name means Anthropic)."""
+    if isinstance(judge, str):
+        judge = {"provider": PV.DEFAULT_PROVIDER, "model": judge}
+    return dict({"custom_id": cid, "kind": kind, "provider": judge["provider"], "model": judge["model"],
+                 "cases": cases, "system": system, "schema": schema,
                  "user": user, "max_tokens": MAX_TOKENS.get(kind, MAX_TOKENS_DEFAULT)}, **meta)
 
 
 # ---------------------------------------------------------------- builders
-def build_main(cx):
+def build_main(cx, record_order=True):
     Sm = cx.sample()
     R = []
     for b, ids in sorted(Sm["batches_first"].items()):
-        R.append(req("rev-" + b, "review", cx.primary, ids, REVIEW, answers_schema("review"),
+        R.append(req("rev-" + b, "review", cx.judges["primary"], ids, REVIEW, answers_schema("review"),
                      joined([cx.case(c) for c in ids]), batch=b))
     for b, ids in sorted(Sm["batches_second"].items()):
-        R.append(req("sec-" + b, "second", cx.second, ids, REVIEW, answers_schema("second"),
+        R.append(req("sec-" + b, "second", cx.judges["second"], ids, REVIEW, answers_schema("second"),
                      joined([cx.case(c) for c in ids]), batch=b))
     cal = calibration_sections(cx)
     for n, ids in enumerate(chunks(Sm["calibration_extra"]), 1):
-        R.append(req("cal-%02d" % n, "calibration", cx.primary, ids, CALIBRATION, answers_schema("calibration"),
+        R.append(req("cal-%02d" % n, "calibration", cx.judges["primary"], ids, CALIBRATION, answers_schema("calibration"),
                      joined([cal[c] for c in ids], "issue")))
     R += build_dd_main(cx)
+    if record_order:
+        write_review_order(cx, Sm)
     return R
+
+
+def review_order(seed, double_coded):
+    """METHOD 7.4 review order: for half the double-coded cases (drawn with the seed) the second judge counts as
+    reviewing first ("second_first"); for the rest the primary judge does ("primary_first"). Its own seeded stream,
+    so the sample draws are unchanged."""
+    ids = sort_ids(double_coded)
+    shuffled = list(ids)
+    random.Random("%s|review-order" % seed).shuffle(shuffled)
+    half = set(shuffled[:len(shuffled) // 2])
+    return {c: ("second_first" if c in half else "primary_first") for c in ids}
+
+
+def write_review_order(cx, Sm):
+    order = review_order(cx.cfg["seed"], Sm.get("double_coded") or [])
+    dump({"rule": "METHOD 7.4: on half the double-coded cases, drawn with the seed, the second judge counts as "
+                  "reviewing first. Both reviews are blind, from the same case file, and are sent in the same phase, "
+                  "so neither judge sees the other's answer whatever the order; the order is recorded per case.",
+          "seed": cx.cfg["seed"], "judges": cx.judges, "order": order,
+          "counts": {k: sum(1 for v in order.values() if v == k) for k in ("primary_first", "second_first")}},
+         cx.s3("review_order.json"))
+    return order
+
+
+def load_review_order(cx):
+    p_ = cx.s3("review_order.json")
+    return json.load(open(p_, encoding="utf-8"))["order"] if os.path.exists(p_) else {}
 
 
 def calibration_sections(cx):
@@ -414,11 +463,11 @@ def build_dd_main(cx):
     for dd in ("DD1", "DD2", "DD3"):
         q = ix["queues"][dd]
         for k, ch in enumerate(chunks(q), 1):
-            R.append(req("ddp-%s-%02d" % (dd, k), "dd_primary", cx.primary, ch, dd_rubric(cx, dd),
+            R.append(req("ddp-%s-%02d" % (dd, k), "dd_primary", cx.judges["primary"], ch, dd_rubric(cx, dd),
                          answers_schema("dd_primary", dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
         sec = [c for c in q if ix["cases"][c]["second"]]
         for k, ch in enumerate(chunks(sec), 1):
-            R.append(req("dds-%s-%02d" % (dd, k), "dd_second", cx.second, ch, dd_rubric(cx, dd),
+            R.append(req("dds-%s-%02d" % (dd, k), "dd_second", cx.judges["second"], ch, dd_rubric(cx, dd),
                          answers_schema("dd_second", dd), joined([cx.dd_case(c) for c in ch]), deep_dive=dd))
     return R
 
@@ -450,7 +499,7 @@ def build_adv(cx, drop=0, worst_case=False):
     elig = elig[:len(elig) - drop] if drop else elig
     R = []
     for n, ids in enumerate(chunks(elig), 1):
-        R.append(req("pro-p%02d" % n, "prosecutor", cx.primary, ids, PROSECUTOR, answers_schema("prosecutor"),
+        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor"),
                      joined([cx.case(c) for c in ids]), batch="p%02d" % n))
     R += build_dd_skeptic(cx, worst_case)
     R += build_naming(cx, stand_in=worst_case)
@@ -476,7 +525,7 @@ def build_naming(cx, stand_in=False):
         rv = {"summary": "x " * 300, "evidence": [{"ref": "x", "why": "x " * 100}] * 5} if stand_in else first.get(c)
         if not rv:
             continue
-        R.append(req("nam-n%02d" % n, "naming", cx.primary, [c], NAMING, answers_schema("naming"),
+        R.append(req("nam-n%02d" % n, "naming", cx.judges["primary"], [c], NAMING, answers_schema("naming"),
                      naming_text(c, ev[c]["description"], rv), batch="n%02d" % n))
     return R
 
@@ -490,7 +539,7 @@ def build_dd_skeptic(cx, worst_case=False):
     R = []
     for k, ch in enumerate(chunks(yes), 1):
         texts = [cx.dd_case(r["case"]) + "\n\nReviewer's answer: yes.\nReviewer's reason: " + r["reason"] for r in ch]
-        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.primary, [r["case"] for r in ch], DD_SKEPTIC,
+        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.judges["primary"], [r["case"] for r in ch], DD_SKEPTIC,
                      answers_schema("dd_skeptic"), joined(texts), deep_dive="DD3"))
     return R
 
@@ -522,7 +571,7 @@ def build_judge(cx, worst_case=False):
             texts.append(cx.case(c) + "\n\n### First review\n\n```json\n%s\n```\n\n### Prosecution\n\n```json\n%s\n```" % (
                 json.dumps(review_for_judge(first[c]), indent=1, ensure_ascii=False),
                 json.dumps(pr, indent=1, ensure_ascii=False)))
-        R.append(req("jud-j%02d" % n, "judge", cx.primary, ch, JUDGE, answers_schema("judge"), joined(texts),
+        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ch, JUDGE, answers_schema("judge"), joined(texts),
                      batch="j%02d" % n))
     return R
 
@@ -597,13 +646,13 @@ def build_stage4(cx, metrics_path=None, verdict_path=None, issues_path=None, fin
                     json.dumps(r, sort_keys=True, ensure_ascii=False) for r in dd_rows))
             parts += ["## Deep-dive case file %s\n\n%s" % (c, cx.dd_case(c)) for c in dd_ids if c in have_dd]
             cited = cited + [c for c in dd_ids if c in have_dd]
-        R.append(req("fsk-" + fid, "finding_skeptic", cx.primary, [fid], FINDING_SKEPTIC, FINDING_SCHEMA,
+        R.append(req("fsk-" + fid, "finding_skeptic", cx.judges["primary"], [fid], FINDING_SKEPTIC, FINDING_SCHEMA,
                      "\n\n".join(parts), finding=fid, cited_case_files=cited))
     user = "\n\n".join(["## METHOD.md sections 5 and 6\n\n" + m56,
                         "## issues.csv\n\n```csv\n%s\n```" % read_text(issues_path),
                         "## metrics.json\n\n```json\n%s\n```" % metrics,
                         "## verdict.json\n\n```json\n%s\n```" % read_text(verdict_path)])
-    R.append(req("gam-1", "gaming", cx.primary, ["gaming"], GAMING, GAMING_SCHEMA, user))
+    R.append(req("gam-1", "gaming", cx.judges["primary"], ["gaming"], GAMING, GAMING_SCHEMA, user))
     return R, {"findings": len(fds), "sent_to_skeptic": min(12, len(fds)),
                "left_as_observations": [os.path.basename(p_)[:-3] for p_ in fds[12:]]}
 
@@ -643,14 +692,20 @@ BUILDERS = {"main": lambda cx, a: build_main(cx),
             "retry": lambda cx, a: build_retry(cx, a.of)}
 
 
-def params(r):
-    return {"model": r["model"], "max_tokens": r["max_tokens"], "thinking": {"type": "adaptive"},
-            "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": r["schema"]}},
-            "system": r["system"], "messages": [{"role": "user", "content": r["user"]}]}
+def payload(r):
+    """The request body for the request's own provider."""
+    return PV.get(r["provider"]).request(r)
 
 
 def load_reqs(cx, phase):
-    return jl(cx.s3(phase + "_requests.jsonl"))
+    """Built requests. A request file from 0.1 has no provider: it is Anthropic. --provider-override applies here
+    too, so a run built for real providers can be replayed offline."""
+    rows = jl(cx.s3(phase + "_requests.jsonl"))
+    for r in rows:
+        r.setdefault("provider", PV.DEFAULT_PROVIDER)
+        if cx.override:
+            r["provider"] = cx.override
+    return rows
 
 
 def step_build(cx, phase, a):
@@ -663,21 +718,34 @@ def step_build(cx, phase, a):
 
 
 # ---------------------------------------------------------------- cost
-def cost(model, inp, out):
-    a, b = PRICE[model]
-    return BATCH * (inp * a + out * b) / 1e6
+def cost(cx, provider, model, inp, out):
+    """Estimated batch cost from prices.json."""
+    a, b, batch = cx.price(provider, model)
+    return batch * (inp * a + out * b) / 1e6
 
 
-def count_rows(c, reqs):
+def pricing_used(cx, rows=()):
+    """The prices.json rows behind an estimate: every judge's model and every model in the rows."""
+    keys = {(j["provider"], j["model"]) for j in cx.judges.values()} | {(x["provider"], x["model"]) for x in rows}
+    out = {}
+    for prov, model in sorted(keys):
+        a, b, batch = cx.price(prov, model)
+        out["%s/%s" % (prov, model)] = {"input_per_1M": a, "output_per_1M": b, "batch_discount": batch}
+    return out
+
+
+def count_rows(cx, clients, reqs):
+    """Counts every request's input tokens with its provider's counter, and prices it."""
     rows = []
     for r in reqs:
-        pr = params(r)
-        n = c.messages.count_tokens(model=pr["model"], system=pr["system"], messages=pr["messages"],
-                                    thinking=pr["thinking"], output_config=pr["output_config"]).input_tokens
+        prov = PV.get(r["provider"])
+        n, how = prov.count_input_tokens(clients(r["provider"]), prov.request(r))
         out = OUT_ALLOW[r["kind"]] * len(r["cases"])
-        rows.append({"custom_id": r["custom_id"], "kind": r["kind"], "model": r["model"], "cases": len(r["cases"]),
-                     "input_tokens": n, "output_allowance": out, "est_usd": round(cost(r["model"], n, out), 4)})
-        time.sleep(0.25)
+        rows.append({"custom_id": r["custom_id"], "kind": r["kind"], "provider": r["provider"], "model": r["model"],
+                     "cases": len(r["cases"]), "input_tokens": n, "count": how, "output_allowance": out,
+                     "est_usd": round(cost(cx, r["provider"], r["model"], n, out), 4)})
+        if prov.count_delay_s:
+            time.sleep(prov.count_delay_s)
     return rows
 
 
@@ -700,13 +768,14 @@ def spent(cx):
 
 
 def step_dryrun(cx, phase, a):
-    c = client()
-    rows = count_rows(c, load_reqs(cx, phase))
-    res = dict(totals(rows), phase=phase, requests_detail=rows, pricing_per_1M=PRICE, batch_discount=BATCH,
-               output_allowance_per_case=OUT_ALLOW, cap_usd=a.cap, spent_before_usd=spent(cx))
+    clients = Clients()
+    rows = count_rows(cx, clients, load_reqs(cx, phase))
+    res = dict(totals(rows), phase=phase, requests_detail=rows, pricing_per_1M=pricing_used(cx, rows),
+               judges=cx.judges, output_allowance_per_case=OUT_ALLOW, cap_usd=a.cap, spent_before_usd=spent(cx),
+               token_counts={k: sum(1 for x in rows if x["count"] == k) for k in ("exact", "estimated")})
     if phase == "main":
         # worst-case bounds for the later phases, built from this run's own case files with stand-in texts
-        wc = worst_case_rows(c, cx)
+        wc = worst_case_rows(clients, cx)
         res["later_phases_worst_case"] = wc
         res["est_usd_with_worst_case"] = round(res["est_usd"] + wc["est_usd"], 4)
         res["decision"] = "send" if res["est_usd_with_worst_case"] <= a.cap else "stop: above cap"
@@ -716,37 +785,50 @@ def step_dryrun(cx, phase, a):
     print(json.dumps({k: v for k, v in res.items() if k != "requests_detail"}, indent=1))
 
 
-def worst_case_rows(c, cx):
+def worst_case_rows(clients, cx):
     """Main-phase bound: every control case prosecuted and judged, every DD3 primary case skeptic-checked.
     Before the main phase has answers there is no review or prosecution text, so fixed stand-ins of 3,000
-    characters each are used. Stage 4 has no material yet: its bound is taken from dry_run_phase1.json."""
+    characters each are used. Stage 4 has no material yet: its bound is taken from dry_run_phase1.json and
+    rescaled from the primary model that run priced it at to this run's primary model (prices.json)."""
     Sm = cx.sample()
     stand = "x " * 1500
     ctl = [cid for cid in Sm["first_order"] if cid in set(Sm["control"])]
     R = []
     for n, ids in enumerate(chunks(ctl), 1):
-        R.append(req("pro-p%02d" % n, "prosecutor", cx.primary, ids, PROSECUTOR, answers_schema("prosecutor"),
+        R.append(req("pro-p%02d" % n, "prosecutor", cx.judges["primary"], ids, PROSECUTOR, answers_schema("prosecutor"),
                      joined([cx.case(x) for x in ids])))
-        R.append(req("jud-j%02d" % n, "judge", cx.primary, ids, JUDGE, answers_schema("judge"),
+        R.append(req("jud-j%02d" % n, "judge", cx.judges["primary"], ids, JUDGE, answers_schema("judge"),
                      joined([cx.case(x) + "\n\n" + stand + "\n\n" + stand for x in ids])))
     q = cx.dd_index()["queues"]["DD3"]
     for k, ch in enumerate(chunks(q), 1):
-        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.primary, ch, DD_SKEPTIC, answers_schema("dd_skeptic"),
+        R.append(req("ddk-DD3-%02d" % k, "dd_skeptic", cx.judges["primary"], ch, DD_SKEPTIC, answers_schema("dd_skeptic"),
                      joined([cx.dd_case(x) + "\n\n" + stand for x in ch])))
     R += build_naming(cx, stand_in=True)
-    rows = count_rows(c, R)
+    rows = count_rows(cx, clients, R)
     t = totals(rows)
     p1 = os.path.join(cx.out, "stage3", "dry_run_phase1.json")
-    s4 = json.load(open(p1, encoding="utf-8"))["phases"]["stage4"]["worst_case"]["est_usd"] if os.path.exists(p1) else None
-    # the planning dry run priced stage 4 at the default primary model's rate; scale to this run's primary model
-    base = PRICE["claude-opus-5-5"]
-    ratio = max(PRICE[cx.primary][0] / base[0], PRICE[cx.primary][1] / base[1])
-    t["stage4_bound_from_phase1_usd_at_opus"] = s4
+    d1 = json.load(open(p1, encoding="utf-8")) if os.path.exists(p1) else None
+    s4 = d1["phases"]["stage4"]["worst_case"]["est_usd"] if d1 else None
+    base = phase1_primary(d1)
+    a0, b0, _ = cx.price(base["provider"], base["model"])
+    a1, b1, _ = cx.price(cx.judges["primary"]["provider"], cx.judges["primary"]["model"])
+    ratio = max(a1 / a0, b1 / b0) if a0 and b0 else 1.0
+    t["stage4_bound_from_phase1_usd_as_priced"] = s4
+    t["stage4_bound_phase1_primary"] = base
     s4 = round(s4 * ratio, 4) if s4 is not None else None
     t["stage4_bound_scale_to_primary"] = ratio
     t["stage4_bound_from_phase1_usd"] = s4
     t["est_usd"] = round(t["est_usd"] + (s4 or 0), 4)
     return t
+
+
+def phase1_primary(d1):
+    """The primary judge the planning dry run priced stage 4 at: its recorded judge, else its recorded model name
+    (0.1 files: an Anthropic model), else the default primary model."""
+    if d1 and (d1.get("judges") or {}).get("primary"):
+        return d1["judges"]["primary"]
+    m = ((d1 or {}).get("models") or {}).get("primary")
+    return PV.judge(m, DEFAULT_MODELS[0])
 
 
 # ---------------------------------------------------------------- send, poll, collect
@@ -764,15 +846,45 @@ def step_send(cx, phase, a):
         raise SystemExit("dry run says %r: not sending" % dr["decision"])
     if phase != "main" and spent(cx) + dr["est_usd"] > a.cap:
         raise SystemExit("would pass the cap: not sending")
-    from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
-    from anthropic.types.messages.batch_create_params import Request
-    c = client()
+    if os.path.exists(cx.s3(phase + "_batch.json")):
+        raise SystemExit("%s already exists: this phase was sent; poll and collect it, or move the file away "
+                         "to send again" % cx.s3(phase + "_batch.json"))
     reqs = load_reqs(cx, phase)
-    batch = c.messages.batches.create(requests=[
-        Request(custom_id=r["custom_id"], params=MessageCreateParamsNonStreaming(**params(r))) for r in reqs])
-    dump({"batch_id": batch.id, "sent_at": now(), "requests": len(reqs), "status": batch.processing_status,
-          "free_commit_gb_at_send": gb}, cx.s3(phase + "_batch.json"))
-    print("sent", batch.id, batch.processing_status)
+    clients = Clients()
+    rec = {"sent_at": now(), "requests": len(reqs), "status": "in_progress", "free_commit_gb_at_send": gb,
+           "batches": []}
+    for (prov_name, model), group in send_groups(reqs):
+        prov = PV.get(prov_name)
+        items = [(r["custom_id"], prov.request(r)) for r in group]
+        bid = prov.submit(clients(prov_name), items)
+        rec["batches"].append({"provider": prov_name, "model": model, "batch_id": bid, "requests": len(items),
+                               "custom_ids": [r["custom_id"] for r in group], "status": "in_progress"})
+        dump(rec, cx.s3(phase + "_batch.json"))   # written after every batch, so a failure part way keeps the ids
+        print("sent", prov_name, model or "(all models)", bid, len(items), "requests", flush=True)
+    if not rec["batches"]:
+        rec["status"] = "ended"
+        rec["ended_at"] = now()
+        print("no requests in this phase: nothing sent")
+    dump(rec, cx.s3(phase + "_batch.json"))
+
+
+def send_groups(reqs):
+    """Requests grouped into batches: one per provider, split by model where the provider's batches hold one
+    model. Sorted by provider and model, each group in the order the requests were built."""
+    groups = {}
+    for r in reqs:
+        prov = PV.get(r["provider"])
+        key = (r["provider"], r["model"] if prov.one_model_per_batch else None)
+        groups.setdefault(key, []).append(r)
+    return sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
+
+
+def batch_list(b):
+    """The batches of a <phase>_batch.json record. A 0.1 record holds one Anthropic batch."""
+    if "batches" in b:
+        return b["batches"]
+    return [{"provider": PV.DEFAULT_PROVIDER, "model": None, "batch_id": b["batch_id"], "requests": b.get("requests"),
+             "status": b.get("status")}]
 
 
 def now():
@@ -780,8 +892,11 @@ def now():
 
 
 def step_poll(cx, phase, a, minutes=9.0):
-    c = client()
+    clients = Clients()
     b = json.load(open(cx.s3(phase + "_batch.json"), encoding="utf-8"))
+    bl = batch_list(b)
+    if "batches" not in b:
+        b = dict(b, batches=bl)
     import calendar
     sent_t = calendar.timegm(time.strptime(b["sent_at"], "%Y-%m-%dT%H:%M:%SZ"))
     t0 = time.time()
@@ -790,16 +905,21 @@ def step_poll(cx, phase, a, minutes=9.0):
         if gb < MIN_FREE_COMMIT_GB and not os.path.exists(cx.s3("memory_stop.json")):
             dump({"free_commit_gb": gb, "at": now(), "phase": phase}, cx.s3("memory_stop.json"))
             print("free commit %.2f GB is under 2 GB: no further sends; polling what is already sent" % gb)
-        bt = c.messages.batches.retrieve(b["batch_id"])
-        rc = bt.request_counts
         el = (time.time() - sent_t) / 60
-        print("%s %s processing=%d succeeded=%d errored=%d elapsed=%.1f min free_commit=%.2f GB" % (
-            time.strftime("%H:%M:%S"), bt.processing_status, rc.processing, rc.succeeded, rc.errored, el, gb), flush=True)
-        if bt.processing_status == "ended":
-            b["status"] = "ended"
+        for x in bl:
+            if x.get("status") in TERMINAL:
+                continue
+            st = PV.get(x["provider"]).poll(clients(x["provider"]), x["batch_id"])
+            x["status"], x["native_status"], x["counts"] = st["status"], st["native_status"], st["counts"]
+            print("%s %s %s %s (%s) %s elapsed=%.1f min free_commit=%.2f GB" % (
+                time.strftime("%H:%M:%S"), x["provider"], x.get("model") or "", st["status"], st["native_status"],
+                " ".join("%s=%s" % kv for kv in sorted(st["counts"].items())), el, gb), flush=True)
+        if all(x.get("status") in TERMINAL for x in bl):
+            b["status"] = "ended" if all(x["status"] == "ended" for x in bl) else "ended_with_failures"
             b["ended_at"] = now()
             dump(b, cx.s3(phase + "_batch.json"))
             return
+        dump(b, cx.s3(phase + "_batch.json"))
         if el > 90:
             print("90 minutes passed: stop and report")
             return
@@ -816,66 +936,76 @@ def usable(kind, g):
 
 
 def step_collect(cx, phase, a):
-    c = client()
+    clients = Clients()
     b = json.load(open(cx.s3(phase + "_batch.json"), encoding="utf-8"))
+    bl = batch_list(b)
+    open_ = [x["batch_id"] for x in bl if x.get("status") not in TERMINAL]
+    if open_:
+        raise SystemExit("batches not finished (run poll first): %s" % ", ".join(open_))
     reqs = {r["custom_id"]: r for r in load_reqs(cx, phase)}
     Sm = cx.sample()
     first = first_reviews(cx) if phase in ("judge", "retry") else {}
     pros = prosecutions(cx) if phase in ("judge", "retry") else {}
     raw, usage, problems = [], [], []
     got_by_req = {}
-    for res in c.messages.batches.results(b["batch_id"]):
-        r = reqs[res.custom_id]
-        rec = {"custom_id": res.custom_id, "type": res.result.type}
-        if res.result.type != "succeeded":
-            problems.append({"custom_id": res.custom_id, "problem": res.result.type, "all_cases": r["cases"]})
+    for x in bl:
+        prov = PV.get(x["provider"])
+        seen_ids = set()
+        for res in prov.results(clients(x["provider"]), x["batch_id"]):
+            cid_ = res["custom_id"]
+            seen_ids.add(cid_)
+            r = reqs[cid_]
+            rec = dict(res["native"], custom_id=cid_, provider=x["provider"], stop=res["stop"])
+            if res["stop"] == "error":
+                problems.append({"custom_id": cid_, "problem": res["error"] or "error", "all_cases": r["cases"]})
+                raw.append(rec)
+                continue
+            # the Anthropic cache fields are on every row (0 elsewhere), so the manifest code reads any provider's
+            # rows; other providers report cached tokens in cached_input_tokens
+            ui = dict({"cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}, **res["usage"])
+            usd = prov.cost_usd(ui, cx.price(x["provider"], r["model"]))
+            usage.append(dict(ui, custom_id=cid_, provider=x["provider"], model=res["model"], phase=phase,
+                              kind=r["kind"], cost_usd=round(usd, 6)))
+            rec["model"] = res["model"]
+            text = res["text"]
+            rec["text"] = text
             raw.append(rec)
-            continue
-        m = res.result.message
-        u = m.usage
-        ui = {"input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
-              "cache_creation_input_tokens": u.cache_creation_input_tokens or 0,
-              "cache_read_input_tokens": u.cache_read_input_tokens or 0}
-        ia, oa = PRICE[r["model"]]
-        usd = BATCH * (ui["input_tokens"] * ia + ui["output_tokens"] * oa + ui["cache_creation_input_tokens"] * ia * 1.25
-                       + ui["cache_read_input_tokens"] * ia * 0.1) / 1e6
-        usage.append(dict(ui, custom_id=res.custom_id, model=m.model, phase=phase, kind=r["kind"], cost_usd=round(usd, 6)))
-        rec["stop_reason"] = m.stop_reason
-        rec["model"] = m.model
-        text = next((bl.text for bl in m.content if bl.type == "text"), "")
-        rec["text"] = text
-        raw.append(rec)
-        if m.stop_reason == "refusal":
-            problems.append({"custom_id": res.custom_id, "problem": "refusal", "all_cases": r["cases"]})
-            continue
-        try:
-            data = json.loads(text)
-        except Exception as e:
-            problems.append({"custom_id": res.custom_id, "problem": "parse: %s" % e, "stop_reason": m.stop_reason,
-                             "all_cases": r["cases"]})
-            continue
-        if r["kind"] in ("finding_skeptic", "gaming"):
-            txt = data.get("summary") if r["kind"] == "gaming" else data.get("reason")
-            if not str(txt or "").strip():
-                problems.append({"custom_id": res.custom_id, "problem": "degenerate answer (empty text)",
-                                 "all_cases": r["cases"]})
+            if res["stop"] == "refused":
+                # logged as a problem; never answered by another model
+                problems.append({"custom_id": cid_, "problem": "refusal", "all_cases": r["cases"]})
                 continue
-            got_by_req[res.custom_id] = (r, m.model, [data])
-            continue
-        seen, keep = set(), []
-        for g in data.get("answers", []):
-            if g.get("case") not in r["cases"] or g["case"] in seen:
-                problems.append({"custom_id": res.custom_id, "problem": "unexpected or repeated case %s" % g.get("case")})
+            try:
+                data = json.loads(text or "")
+            except Exception as e:
+                problems.append({"custom_id": cid_, "problem": "parse: %s" % e, "stop": res["stop"],
+                                 "stop_reason": res["native"].get("stop_reason", res["stop"]), "all_cases": r["cases"]})
                 continue
-            seen.add(g["case"])
-            if not usable(r["kind"], g):
-                problems.append({"custom_id": res.custom_id, "case": g["case"], "problem": "degenerate answer (empty text)"})
+            if r["kind"] in ("finding_skeptic", "gaming"):
+                txt = data.get("summary") if r["kind"] == "gaming" else data.get("reason")
+                if not str(txt or "").strip():
+                    problems.append({"custom_id": cid_, "problem": "degenerate answer (empty text)",
+                                     "all_cases": r["cases"]})
+                    continue
+                got_by_req[cid_] = (r, res["model"], [data])
                 continue
-            keep.append(g)
-        for cid in r["cases"]:
-            if cid not in seen:
-                problems.append({"custom_id": res.custom_id, "case": cid, "problem": "no answer"})
-        got_by_req[res.custom_id] = (r, m.model, keep)
+            seen, keep = set(), []
+            for g in data.get("answers", []):
+                if g.get("case") not in r["cases"] or g["case"] in seen:
+                    problems.append({"custom_id": cid_, "problem": "unexpected or repeated case %s" % g.get("case")})
+                    continue
+                seen.add(g["case"])
+                if not usable(r["kind"], g):
+                    problems.append({"custom_id": cid_, "case": g["case"], "problem": "degenerate answer (empty text)"})
+                    continue
+                keep.append(g)
+            for cid in r["cases"]:
+                if cid not in seen:
+                    problems.append({"custom_id": cid_, "case": cid, "problem": "no answer"})
+            got_by_req[cid_] = (r, res["model"], keep)
+        for cid_ in x.get("custom_ids") or []:
+            if cid_ not in seen_ids:
+                problems.append({"custom_id": cid_, "problem": "no result in batch %s" % x["batch_id"],
+                                 "all_cases": reqs[cid_]["cases"]})
     write_answers(cx, phase, got_by_req, Sm, first, pros)
     raw.sort(key=lambda x: x["custom_id"])
     with open(cx.s3(phase + "_raw_results.jsonl"), "w", encoding="utf-8", newline="\n") as f:
@@ -903,12 +1033,19 @@ def write_answers(cx, phase, got_by_req, Sm, first, pros):
     stage4/skeptic/<FD>.json, stage4/gaming.json."""
     cal = {}
     dd_rows = []
+    order = load_review_order(cx)
     for cid_, (r, model, got) in sorted(got_by_req.items()):
         base = r.get("retry_of", cid_)
         k = r["kind"]
+        prov = r["provider"]
         if k in ("review", "second"):
             b = r["batch"]
-            rows = [dict(g, reviewer=("r1-" if k == "review" else "r2-") + b, api_model=model) for g in got]
+            rows = []
+            for g in got:
+                row = dict(g, reviewer=("r1-" if k == "review" else "r2-") + b, api_model=model, api_provider=prov)
+                if g["case"] in order:
+                    row["review_order"] = order[g["case"]]
+                rows.append(row)
             _merge_list(os.path.join(cx.run, "stage3", "raw", b + ".json"), rows)
         elif k == "calibration":
             for g in got:
@@ -917,30 +1054,30 @@ def write_answers(cx, phase, got_by_req, Sm, first, pros):
             role = {"dd_primary": "primary", "dd_second": "second", "dd_skeptic": "skeptic"}[k]
             for g in got:
                 row = {"case": g["case"], "deep_dive": r["deep_dive"], "role": role, "model": model,
-                       "custom_id": cid_, "reason": g["reason"]}
+                       "provider": prov, "custom_id": cid_, "reason": g["reason"]}
                 row["result" if k == "dd_skeptic" else "verdict"] = g["result"] if k == "dd_skeptic" else g["verdict"]
                 dd_rows.append(row)
         elif k == "naming":
-            rows = [dict(g, role="naming", api_model=model, custom_id=cid_) for g in got]
+            rows = [dict(g, role="naming", api_model=model, api_provider=prov, custom_id=cid_) for g in got]
             _merge_list(os.path.join(cx.run, "stage3", "adv", r["batch"] + ".json"), rows)
         elif k == "prosecutor":
-            rows = [dict(g, role="prosecutor", api_model=model, custom_id=cid_) for g in got]
+            rows = [dict(g, role="prosecutor", api_model=model, api_provider=prov, custom_id=cid_) for g in got]
             _merge_list(os.path.join(cx.run, "stage3", "adv", r["batch"] + ".json"), rows)
         elif k == "judge":
             rows = []
             for g in got:
                 fv = first[g["case"]]["verdict"]
-                rows.append(dict(g, role="judge", api_model=model, custom_id=cid_, first_verdict=fv,
+                rows.append(dict(g, role="judge", api_model=model, api_provider=prov, custom_id=cid_, first_verdict=fv,
                                  prosecutor_claim=pros[g["case"]]["claim"],
                                  upheld=g["final_verdict"] in ("significant_friction", "failure")))
             _merge_list(os.path.join(cx.run, "stage3", "adv", r["batch"] + ".json"), rows)
         elif k == "finding_skeptic":
-            d = dict(got[0], api_model=model, custom_id=cid_, finding_id_sent=r["finding"])
+            d = dict(got[0], api_model=model, api_provider=prov, custom_id=cid_, finding_id_sent=r["finding"])
             p_ = os.path.join(cx.run, "stage4", "skeptic", r["finding"] + ".json")
             if not os.path.exists(p_):
                 dump(d, p_)
         elif k == "gaming":
-            d = dict(got[0], role="gaming_review", api_model=model, custom_id=cid_)
+            d = dict(got[0], role="gaming_review", api_model=model, api_provider=prov, custom_id=cid_)
             d["count_check"] = check_counts(cx, d)
             p_ = os.path.join(cx.run, "stage4", "gaming.json")
             if not os.path.exists(p_):
@@ -949,7 +1086,8 @@ def write_answers(cx, phase, got_by_req, Sm, first, pros):
         p_ = os.path.join(cx.run, "stage3", "calibration_judgments.json")
         old = json.load(open(p_, encoding="utf-8")) if os.path.exists(p_) else {
             "judge": "API request, %s, blind: comments 24 h before to 2 h after completion (stage3/calibration_extra.md), "
-                     "no Q6 heuristic values shown" % cx.primary, "blind": True, "judgments": {}}
+                     "no Q6 heuristic values shown" % ("%s (%s)" % (cx.primary, cx.judges["primary"]["provider"])),
+            "blind": True, "judgments": {}}
         for kk, v in cal.items():
             old["judgments"].setdefault(kk, v)
         dump(old, p_)
@@ -1003,10 +1141,11 @@ def step_plan1(a):
     gb = free_commit_gb()
     if gb < MIN_FREE_COMMIT_GB:
         raise SystemExit("free commit %.2f GB is under 2 GB: stop" % gb)
-    cx = Ctx(a.root, a.run, out=a.out, dd_run=a.dd_run, dd_cases=a.dd_cases, unit=a.unit)
-    c = client()
+    cx = Ctx(a.root, a.run, out=a.out, dd_run=a.dd_run, dd_cases=a.dd_cases, unit=a.unit,
+             provider_override=a.provider_override, fake_answers=a.fake_answers)
+    clients = Clients()
     phases = {}
-    main = build_main(cx)
+    main = build_main(cx, record_order=False)
     adv_wc, adv_info_wc = build_adv(cx, worst_case=True)
     adv_r1, adv_info_r1 = build_adv(cx)
     jud_wc = build_judge(cx, worst_case=True)
@@ -1015,7 +1154,7 @@ def step_plan1(a):
     all_rows = {}
     for name, reqs in (("main", main), ("adv_worst_case", adv_wc), ("adv_as_earlier", adv_r1), ("judge_worst_case", jud_wc),
                        ("judge_as_earlier", jud_r1), ("stage4", s4)):
-        all_rows[name] = count_rows(c, reqs)
+        all_rows[name] = count_rows(cx, clients, reqs)
         print(name, len(reqs), "requests counted", flush=True)
     # stage 4 worst case: up to 12 finding skeptics; the earlier run's mean finding-skeptic request is scaled to 12
     fs = [x for x in all_rows["stage4"] if x["kind"] == "finding_skeptic"]
@@ -1040,11 +1179,14 @@ def step_plan1(a):
                + phases["stage4"]["as_earlier"]["est_usd"], 4)
     biggest = max((x for v in all_rows.values() for x in v), key=lambda x: x["input_tokens"])
     res = {"what": "Planning dry run: every stage 3 and stage 4 model request built from an earlier run's material "
-                   "and counted with the token-counting endpoint. No Messages or Batches request was sent.",
+                   "and counted with each provider's token counter (or a chars/4 estimate where it is marked so). "
+                   "No answer or batch request was sent.",
            "sources": {"run": a.run, "dd_run": a.dd_run, "dd_cases": cx.dd_dir},
            "models": {"primary": cx.primary, "second": cx.second,
                       "from_unit_config": (cx.cfg.get("review_models") or {})},
-           "pricing_per_1M": PRICE, "batch_discount": BATCH, "output_allowance_per_case": OUT_ALLOW,
+           "judges": cx.judges,
+           "pricing_per_1M": pricing_used(cx, [x for v in all_rows.values() for x in v]),
+           "output_allowance_per_case": OUT_ALLOW,
            "cap_usd": a.cap, "phases": phases,
            "est_usd_worst_case": wc, "est_usd_as_earlier": r1,
            "decision_if_this_were_the_next_run": "send" if wc <= a.cap else "stop: above cap",
@@ -1069,12 +1211,17 @@ if __name__ == "__main__":
     ap.add_argument("--drop", type=int, default=0, help="adv: drop this many prosecutions from the end of the seeded order")
     ap.add_argument("--cap", type=float, default=CAP_USD)
     ap.add_argument("--go", action="store_true", help="the owner has said go for this run")
+    ap.add_argument("--provider-override", choices=list(PV.NAMES), default=None,
+                    help="send every request to this provider, keeping the model names (fake: a whole run offline)")
+    ap.add_argument("--fake-answers", default=None,
+                    help="fake provider: a JSON file of custom_id -> answer to replay (null = a refusal)")
     a = ap.parse_args()
     if a.step == "plan1":
         step_plan1(a)
     else:
         if not a.phase:
             raise SystemExit("--phase is needed")
-        cx = Ctx(a.root, a.run, out=a.out, dd_run=a.dd_run, dd_cases=a.dd_cases, unit=a.unit)
+        cx = Ctx(a.root, a.run, out=a.out, dd_run=a.dd_run, dd_cases=a.dd_cases, unit=a.unit,
+                 provider_override=a.provider_override, fake_answers=a.fake_answers)
         {"build": step_build, "dryrun": step_dryrun, "send": step_send, "poll": step_poll,
          "collect": step_collect}[a.step](cx, a.phase, a)

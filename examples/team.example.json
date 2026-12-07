@@ -46,7 +46,7 @@
  "rule_changes": {"C1": {"at": "2026-03-05T15:00:00Z", "what": "Example: a rule that IDLE lines must list counts and that a seat pulls workable items before going idle."}},
  "diff_line_cap": 300,
  "agent_model": "claude-opus-5-5",
- "review_models": {"primary": "the evaluator's own model", "second": "sonnet", "note": "The second reviewer of each double-coded pair runs on a different model, to measure how much the reviewing model changes verdicts (METHOD 7.4)."},
+ "review_models": {"primary": {"provider": "anthropic", "model": "claude-opus-5-5"}, "second": {"provider": "openai", "model": "gpt-6.2-astra"}, "note": "The second reviewer of each double-coded pair runs on a different model, from another model family, to measure how much the reviewing model changes verdicts (METHOD 7.4). A plain model name, such as \"claude-opus-5-5\" or \"sonnet\", means an Anthropic model."},
  "as_of": "2026-03-13T17:00:00Z",
  "window_start": "2026-03-02T00:00:00-06:00",
  "window_end": "2026-03-13T00:00:00-06:00",

@@ -4,6 +4,10 @@ import argparse
 import hashlib
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import providers as PV  # noqa: E402
 
 
 def sha(path):
@@ -25,7 +29,7 @@ def main():
     run, root = a.run, a.root
     docs = os.path.join(root, "docs")
     cfg = json.load(open(a.unit, encoding="utf-8"))
-    rm = cfg.get("review_models") or {}
+    judges = PV.judges(cfg)   # provider and model per judge (METHOD 7.4, 7.9)
     use = [json.loads(l) for l in open(os.path.join(run, "stage3", "api_usage.jsonl"), encoding="utf-8")]
     by_model = {}
     for u in use:
@@ -57,16 +61,17 @@ def main():
         "measurement_runs_sha256": [sha(os.path.join(run, "metrics_dd.json")), sha(os.path.join(run, "metrics_dd.run2.json"))],
         "measurement_runs_identical": sha(os.path.join(run, "metrics_dd.json")) == sha(os.path.join(run, "metrics_dd.run2.json")),
         "verdict_sha256": sha(os.path.join(run, "verdict_dd.json")),
-        "models": {"primary": rm.get("primary", "claude-opus-5-5"), "second": rm.get("second", "claude-sonnet-5-5"),
-                   "skeptic": rm.get("primary", "claude-opus-5-5"),
-                   "settings": "adaptive thinking, effort high, structured JSON output, max_tokens 32000, Message Batches API"},
+        "models": {"primary": judges["primary"], "second": judges["second"], "skeptic": judges["primary"],
+                   "settings": "effort high, structured JSON output, max output 32000 tokens, the provider's batch API "
+                               "(anthropic: adaptive thinking, Message Batches; openai: reasoning effort, strict "
+                               "json_schema, Batch API on /v1/responses)"},
         "started_at": a.started, "ended_at": a.ended,
         "api": {"by_model": by_model, "requests": len(use),
                 "input_tokens": sum(u["input_tokens"] for u in use), "output_tokens": sum(u["output_tokens"] for u in use),
                 "cache_creation_input_tokens": sum(u["cache_creation_input_tokens"] for u in use),
                 "cache_read_input_tokens": sum(u["cache_read_input_tokens"] for u in use),
                 "cost_usd": round(sum(u["cost_usd"] for u in use), 4),
-                "cost_basis": "usage times the list prices in stage3_api.py at the 50% batch rate; the invoice is the authority",
+                "cost_basis": "usage times the list prices in assay/prices.json at each row's batch rate; the invoice is the authority",
                 "dry_run_estimate_usd": dr.get("est_usd_with_worst_case", dr.get("est_usd")), "cap_usd": dr.get("cap_usd"),
                 "batches": batches},
     }

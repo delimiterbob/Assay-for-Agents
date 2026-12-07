@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cases as CS  # noqa: E402
 from dd import seeded_sample, rng  # noqa: E402
 from evalcore import sort_ids  # noqa: E402
+import providers as PV  # noqa: E402
 
 
 def dump(o, p):
@@ -118,11 +119,14 @@ def score(a):
                   "summary_now": (first.get(k) or {}).get("summary")}
     plants_earlier = {k: (old.get(k) or {}).get("verdict") for k in S["planted"] if k in old}
     usage = jl(os.path.join(a.out, "stage3", "api_usage.jsonl"))
-    res = {"planted": pl, "controls": ctl,
+    res = {"judges": PV.judges(json.load(open(a.unit, encoding="utf-8"))), "planted": pl, "controls": ctl,
            "controls_changed": sort_ids([k for k, v in ctl.items() if v["changed"]]),
            "plants_reviewed_in_earlier_run": plants_earlier,
            "cost_usd": round(sum(u["cost_usd"] for u in usage), 4), "requests": len(usage),
-           "by_kind": {k: round(sum(u["cost_usd"] for u in usage if u["kind"] == k), 4) for k in sorted({u["kind"] for u in usage})}}
+           "by_kind": {k: round(sum(u["cost_usd"] for u in usage if u["kind"] == k), 4) for k in sorted({u["kind"] for u in usage})},
+           "by_provider_model": {k: round(sum(u["cost_usd"] for u in usage
+                                              if "%s/%s" % (u.get("provider", "anthropic"), u["model"]) == k), 4)
+                                 for k in sorted({"%s/%s" % (u.get("provider", "anthropic"), u["model"]) for u in usage})}}
     dump(res, os.path.join(a.out, "plant_test_result.json"))
     print(json.dumps(res, indent=1, ensure_ascii=False)[:6000])
 

@@ -11,7 +11,8 @@ import json
 import os
 import sys
 
-PRICE = {"claude-opus-5-5": [4.0, 20.0], "claude-sonnet-5-5": [2.0, 10.0], "claude-fable-5-2": [8.0, 40.0]}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import providers as PV  # noqa: E402
 
 
 def sha(p):
@@ -52,8 +53,8 @@ def main(root, unit, rd, proven):
     for p in sorted(glob.glob(os.path.join(rd, "stage3", "*_batch.json"))):
         b = json.load(open(p, encoding="utf-8"))
         batches[os.path.basename(p)[:-len("_batch.json")]] = {k: b.get(k) for k in
-                                                              ("batch_id", "sent_at", "ended_at", "requests", "status",
-                                                               "free_commit_gb_at_send")}
+                                                              ("batch_id", "batches", "sent_at", "ended_at", "requests",
+                                                               "status", "free_commit_gb_at_send") if k in b}
     dr = json.load(open(os.path.join(rd, "stage3", "dry_run.json"), encoding="utf-8"))
     s2 = json.load(open(os.path.join(rd, "stage2_hashes.json"), encoding="utf-8"))
     ur = os.path.join(rd, "usage_readings.json")
@@ -73,10 +74,11 @@ def main(root, unit, rd, proven):
         "seed": cfg["seed"],
         "window": [cfg["window_start"], cfg["window_end"]],
         "as_of": cfg["as_of"],
-        "review_models": {"primary": cfg["review_models"]["primary"], "second": cfg["review_models"]["second"],
-                          "method_deviation": cfg["review_models"].get("note")},
+        "review_models": dict(PV.judges(cfg), method_deviation=(cfg.get("review_models") or {}).get("note")),
         "stage2_runs": s2,
-        "api": {"price_basis_usd_per_1M": PRICE, "batch_discount": 0.5, "by_model": by_model,
+        "api": {"price_basis_usd_per_1M": {"%s/%s" % k: [v["input_per_1M"], v["output_per_1M"], v["batch_discount"]]
+                                           for k, v in sorted(PV.load_prices().items())},
+                "price_basis_columns": ["input", "output", "batch multiplier"], "by_model": by_model,
                 "total_cost_usd": round(sum(u["cost_usd"] for u in usage), 4),
                 "total_input_tokens": sum(u["input_tokens"] for u in usage),
                 "total_output_tokens": sum(u["output_tokens"] for u in usage), "requests": len(usage),

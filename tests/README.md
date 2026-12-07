@@ -24,3 +24,7 @@ The first must end with `failed 0`, and the second with every value passing. The
 `assay/fixture_check_dd.py --root . --out <file>` runs the base deep-dive checks on their own (the second command above includes them).
 
 `assay/fixture_check.py . <out> <scratch>` checks `fixture/expected.json`, the v1.2 answers. Four `Q6` values there were changed on purpose in v1.3 (evidence posted by another lane now counts), so this check reports 4 known failures. `fixture_check_v13.py` checks the same base data with the current answers.
+
+## Offline stage 3
+
+`run_offline_stage3.py` runs the API review stage end to end on `fixture_dd/` with the fake provider: no network, no key, no cost. See [offline_stage3.md](offline_stage3.md).

@@ -6,7 +6,7 @@ The method has four parts:
 - Every rule and every count is code: the verdict, the scorecard, the case tallies, and a check that each number in the report traces to the data.
 - The measurement code must first pass known-answer fixtures, built by someone other than its author, who never saw real data.
 - Model judgments read narratives and judge them. Each one that drives a conclusion faces an adversarial check: a skeptic for every finding, a prosecutor for every case coded clean, planted cases with known outcomes, a second reviewer on a different model, and a gaming review.
-- Every model judgment runs through the Claude API, after a free dry run and under a spend cap.
+- Every model judgment runs through a model provider's batch API (Anthropic's Claude API or OpenAI's API), after a dry run and under a spend cap.
 
 ## 1. What the tool answers
 
@@ -376,7 +376,7 @@ T7 is agent reviews only, because owner-review waits are about the owner's avail
 Seeded with `seed`. Picks come from the mature completed cohort.
 - **Flagged:** the 30 issues with the highest friction scores. Ties are broken by a seeded random order. If fewer than 30 issues score 2 or more, take all of those and say so.
 - **Control:** 25 issues drawn at random from those that score 0.
-- **Double-coded:** 20 of the 55, as 10 flagged and 10 control, drawn at random. Each is reviewed again by a separate reviewer who doesn't see the first review. **That second reviewer runs on a different model** (unit config `review_models.second`), so the report can show how much the reviewing model changes the verdicts.
+- **Double-coded:** 20 of the 55, as 10 flagged and 10 control, drawn at random. Each is reviewed again by a separate reviewer who doesn't see the first review. **That second reviewer runs on a different model** (unit config `review_models.second`), so the report can show how much the reviewing model changes the verdicts. A model from a different family than the primary is recommended (section 7.4).
 - **Planted:** see section 7.5. Up to 5 more cases with outcomes the data already settles.
 
 The reviewers see all of these as ordinary cases, in one shuffled, seeded order.
@@ -462,6 +462,10 @@ The evaluator resolves each disagreement, with one line per case.
 
 **Model effect.** On the 20 double-coded cases, compare the two models: the share each codes `significant_friction` or `failure`, and the binary kappa between them. If the second model finds trouble in 3 or more more cases than the first, the report says the primary model may be lenient, and it lowers the confidence of stage-3 findings by one step.
 
+**A second judge from a different family.** Use a second model from a different model family than the primary, for example a Claude model as primary and an OpenAI model as second. Two models of one family can share blind spots, and the agents under review may come from the primary's family too. Each judge can use its own provider (section 7.9). `run_manifest.json` records the provider and the model of every judge (primary, second, and the primary's other roles), and every review row records the provider and model that answered it.
+
+**Review order.** On half the double-coded cases, drawn with `seed`, the second judge counts as reviewing first; on the other half the primary judge does. Code writes the order per case to `stage3/review_order.json` (`primary_first` or `second_first`), and every review row of a double-coded case carries it. Both reviews are blind and read the same case file, and both are sent in the same phase, so neither judge ever sees the other's answer, whatever the order. The order is recorded so a later run can check whether it matters.
+
 All tallies in this section (agreement, kappa, catch rate, model effect, mode frequencies) are computed by code from `cases.jsonl` and `adversarial.jsonl`.
 
 ### 7.5 Planted cases (does the reviewer catch known failures?)
@@ -526,18 +530,19 @@ Its answer goes in the report as "Gaming risks". It is advisory and changes no r
 
 **Keeping the scores from the team.** Reports go to the owner. The team gets the recommendations as changes to make, not the scoring rules or per-agent scores. This is so a later run measures work, not score-chasing.
 
-### 7.9 Model calls through the Claude API
+### 7.9 Model calls through a provider API
 
-Every model judgment (reviews, second-model coding, calibration, naming checks, prosecutions, judgments, skeptics and the gaming review) is a request to the Claude API, paid from the owner's API account. None runs as a subagent inside the evaluator's own session. Wherever this file says "reviewer", "prosecutor", "judge" or "skeptic", read "a separate API request with only what that section names". `assay/stage3_api.py` builds, prices, sends and collects them.
+Every model judgment (reviews, second-model coding, calibration, naming checks, prosecutions, judgments, skeptics and the gaming review) is a request to a model provider's API, paid from the owner's API account. None runs as a subagent inside the evaluator's own session. Wherever this file says "reviewer", "prosecutor", "judge" or "skeptic", read "a separate API request with only what that section names". `assay/stage3_api.py` builds, prices, sends and collects them.
 
-- **SDK.** Use the official Python SDK, `anthropic`. If it can't be imported, stop and say so. Don't install anything and don't fall back to raw HTTP or subagents.
-- **Key.** Set `ASSAY_API_KEY` to use a key just for evaluations. If it is not set, the SDK's own default credentials are used (for example `ANTHROPIC_API_KEY`). Never print, log, save or copy the key.
-- **Models.** The primary reviewer is the unit config's `review_models.primary` (default `claude-opus-5-5`). The second model is `review_models.second` (default `claude-sonnet-5-5`). Use adaptive thinking and structured JSON output.
-- **Batches.** Send requests through the Message Batches API, which costs half as much. Poll in the foreground about once a minute, for up to 90 minutes per batch. A degenerate answer (missing cases or empty reasons) may be resent once. Keep the first answer and record the resend as a method deviation.
-- **Dry run first.** Build every request, count input tokens with the free token-counting endpoint, and estimate the cost at batch prices with an output allowance per case. Write `stage3/dry_run.json`. Send only if the estimate, including a worst-case bound for the later phases, is at or below the run's spend cap. The cap is $25 unless the owner sets another for the run (`--cap`). Above it, stop and report the estimate.
+- **Providers.** `assay/providers/` holds one adapter per provider: `anthropic` (the Claude API, tested), `openai` (the OpenAI API, built from its docs and not yet run against the live API) and `fake` (offline, for tests). Each judge role picks its provider in the unit config (`review_models.primary` and `.second`, each a model name, which means Anthropic, or `{"provider": ..., "model": ...}`).
+- **SDK.** Use each provider's official Python SDK: `anthropic` or `openai`. If the one a run needs can't be imported, stop and say so. Don't install anything and don't fall back to raw HTTP or subagents.
+- **Keys.** Each provider's standard credentials, read by its own SDK: `ANTHROPIC_API_KEY` or an `ant auth login` profile for Anthropic, `OPENAI_API_KEY` for OpenAI. The fake provider needs none. Never print, log, save or copy a key.
+- **Models.** The primary reviewer is the unit config's `review_models.primary` (default `claude-opus-5-5`). The second model is `review_models.second` (default `claude-sonnet-5-5`); a model from another family is recommended (section 7.4). Every request asks for high reasoning effort and structured JSON output that follows the request's schema (Anthropic: adaptive thinking and `output_config.format`; OpenAI: `reasoning.effort` and a strict `json_schema` text format).
+- **Batches.** Send requests through each provider's batch API, which costs half as much: one batch per provider, split by model where the provider needs one model per batch. Poll in the foreground about once a minute, for up to 90 minutes per batch. A refusal, a cut-off or an empty answer is logged as a problem and is never answered by another model. A degenerate answer (missing cases or empty reasons) may be resent once, to the same model. Keep the first answer and record the resend as a method deviation.
+- **Dry run first.** Build every request, count input tokens with the provider's token-counting endpoint (free for Anthropic; for OpenAI, a count that fails falls back to an estimate of 4 characters per token, marked "estimated"), and estimate the cost at batch prices from `assay/prices.json`, with an output allowance per case. Write `stage3/dry_run.json`. Send only if the estimate, including a worst-case bound for the later phases, is at or below the run's spend cap. The cap is $25 unless the owner sets another for the run (`--cap`). Above it, stop and report the estimate. A review model with no row in `assay/prices.json` stops the run.
 - **No send without a go.** A run sends nothing until the owner has said go for that run (`--go`, and the owner's words in `stage3/go.txt`).
 - **Memory.** Read free memory before the first paid batch and at every poll. If it is under 2 GB, stop sending, finish polling what is already sent, and report it.
-- **Logging.** Write each request's custom ID, model and usage (input, output and cache tokens) to `stage3/api_usage.jsonl`. Put the totals and the cost in `run_manifest.json`, with the price basis. The invoice is the authority.
+- **Logging.** Write each request's custom ID, provider, model and usage (input, output, cache and, where the provider reports it, reasoning tokens) to `stage3/api_usage.jsonl`. Put the totals and the cost in `run_manifest.json`, with the price basis. The invoice is the authority.
 - **Network.** These API calls are the evaluator's only network access.
 
 ## 8. The report
@@ -603,13 +608,13 @@ All of these go in `runs/<run-id>/`, which `.gitignore` keeps out of the reposit
 | `cases/`, `cases_dd/` | Case files |
 | `cases.jsonl` | All reviews, double codes and planted cases included |
 | `review_dd.jsonl` | The T3, T4 and T8 reviews, second-model codes, skeptic results and planted answers |
-| `stage3/` | API requests, `dry_run.json`, raw batch results and `api_usage.jsonl` (section 7.9) |
+| `stage3/` | API requests, `dry_run.json`, the batch records, raw batch results, `api_usage.jsonl` (section 7.9) and `review_order.json` (section 7.4) |
 | `adversarial.jsonl` | Prosecutions, judgments, naming checks, skeptic results and the gaming review |
 | `verdict.json` | The computed belief tests and overall verdict (section 6) |
 | `report_tables.md`, `report_tables_dd.md` | Every table the report shows, written by code |
 | `report_check.json` | The number check (section 8) |
 | `fixture_result.json` | Stage 2a: every fixture value, expected vs. computed, and pass or fail |
-| `run_manifest.json` | Run ID, method version, the hashes of this file and the `docs/` method files, the snapshot manifest hash, code file hashes, seed, window, the models used, start and end times, both measurement-run hashes, the API token totals, dry-run estimate and cost, and the plan's usage reading before and after the run if the operator takes one |
+| `run_manifest.json` | Run ID, method version, the hashes of this file and the `docs/` method files, the snapshot manifest hash, code file hashes, seed, window, the provider and model of each judge, start and end times, both measurement-run hashes, the API token totals, dry-run estimate and cost, and the plan's usage reading before and after the run if the operator takes one |
 | `code/` | A copy of the `assay/` code the run used, so the run can be reproduced |
 
 ## 10. Reproducibility rules
@@ -638,7 +643,7 @@ All of these go in `runs/<run-id>/`, which `.gitignore` keeps out of the reposit
   - anyone's earlier analyses of the team
 
   Your numbers must be your own.
-- **No live systems:** no tracker, code host, document store or other connectors, and no web. The one exception is the Claude API calls in section 7.9.
+- **No live systems:** no tracker, code host, document store or other connectors, and no web. The one exception is the model API calls in section 7.9.
 - **No messages** to the team's agent sessions. No publishing, posting or email.
 - **Computer limits:** stream large files, and don't start servers, builds or long background jobs.
 - **Usage:**
@@ -672,4 +677,4 @@ A unit with no code skips `Q4`, `Q5`, `Q8`, `K`, DD1, DD3 and the `files` featur
 
 ## Version history
 
-The method began as a set of pre-registered metrics and a belief test. Version 1.1 pinned down definitions after an independent critique and handled data artifacts (bulk status sweeps, duplicate commits, sweep messages, standing issues). Version 1.2 made every rule, table and verdict code, added the known-answer fixture and the adversarial checks, and settled the fixture's ambiguities as edge rules. Version 1.3 replaced three activity-count tests (T3, T4 and T8) with the reviewed proxy measures in `docs/proxy-measures-spec.md`, moved every model judgment to the Claude API with a dry run and a spend cap, and added hand reverts, the owner-account split and a stricter `Q8`. Version 1.4 drew planted cases only from material failures, counted a plant as caught only when the review names the known failure, added the "after done" section to case files, and raised the T8′ agreement sample to 20. This public edition generalizes v1.4 for any team: the team-specific values (lanes, labels, time zone, meeting times, the in-progress cap) moved into the unit config.
+The method began as a set of pre-registered metrics and a belief test. Version 1.1 pinned down definitions after an independent critique and handled data artifacts (bulk status sweeps, duplicate commits, sweep messages, standing issues). Version 1.2 made every rule, table and verdict code, added the known-answer fixture and the adversarial checks, and settled the fixture's ambiguities as edge rules. Version 1.3 replaced three activity-count tests (T3, T4 and T8) with the reviewed proxy measures in `docs/proxy-measures-spec.md`, moved every model judgment to the Claude API with a dry run and a spend cap, and added hand reverts, the owner-account split and a stricter `Q8`. Version 1.4 drew planted cases only from material failures, counted a plant as caught only when the review names the known failure, added the "after done" section to case files, and raised the T8′ agreement sample to 20. This public edition generalizes v1.4 for any team: the team-specific values (lanes, labels, time zone, meeting times, the in-progress cap) moved into the unit config. Tool version 0.2 keeps method v1.4 and its rules, and adds model providers (7.9: each judge can use Anthropic, OpenAI or an offline fake), the advice to take the second judge from another model family, and the recorded review order (7.4).

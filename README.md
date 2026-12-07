@@ -2,7 +2,7 @@
 
 **Done means done. A work evaluator for AI agent teams. Part of BeingOS.**
 
-Assay for Agents tests one belief about a team of AI agents: that the agents are doing well and aren't struggling. It reads a frozen, read-only snapshot of the team's work tracker, git history and agent session logs. Code computes every rate and the verdict. Claude models review sampled cases, and every model judgment that drives a conclusion faces an adversarial check. The output is a report for the team's owner, where every number traces back to a source file.
+Assay for Agents tests one belief about a team of AI agents: that the agents are doing well and aren't struggling. It reads a frozen, read-only snapshot of the team's work tracker, git history and agent session logs. Code computes every rate and the verdict. Models review sampled cases, and every model judgment that drives a conclusion faces an adversarial check. The review models can come from Anthropic or OpenAI, and each judge role can use a different provider. The output is a report for the team's owner, where every number traces back to a source file.
 
 The full contract is [METHOD.md](METHOD.md).
 
@@ -130,7 +130,7 @@ Use a rolling window, for example the last four weeks, plus a "since the last ru
 
 ### Open problems
 
-- **Same-family judges.** When the reviewers come from the same model family as the agents, they may share blind spots. Planted failures and a second model reduce this risk but don't remove it.
+- **Same-family judges.** When the reviewers come from the same model family as the agents, they may share blind spots. Planted failures and a second model reduce this risk but don't remove it. Since version 0.2 the second judge can come from another family.
 - **Gaming.** Agents that know the tests could optimize for them. A gaming review looks for signs of this, but it needs its own trust check.
 - **Small samples.** Five planted failures and twenty double-coded cases per run are enough to catch a broken check, not to give a precise rate.
 - **What the tracker can't see.** A change request made in a comment, without a status change, is invisible to the counts. Some tests stay Inconclusive for that reason.
@@ -152,7 +152,7 @@ Use a rolling window, for example the last four weeks, plus a "since the last ru
 
 - Python 3.10 or later. Stages 1 and 2 use only the standard library.
 - `git` on the path, for the snapshot.
-- For the review stage: the official `anthropic` Python SDK and a Claude API key.
+- For the review stage: the official Python SDK of each provider you use (`anthropic`, `openai`) and its API key. See [Model providers](#model-providers).
 - For the Linear step of the snapshot: a read-only Linear API key.
 
 Run Python with `-E -s` (or `-I`) so that no stray environment or user packages change the results.
@@ -200,7 +200,7 @@ Run each twice and check that the outputs are byte-identical (METHOD section 10)
 
 ### 5. The API review stage, with a dry run and a cap
 
-Build the case files, then build every request and price it with the free token-counting endpoint before anything is sent:
+Build the case files, then build every request and price it with the provider's token-counting endpoint before anything is sent:
 
 ```
 python -E -s assay/cases.py team.local.json runs/<run-id>
@@ -217,9 +217,40 @@ python -E -s assay/stage3_api.py --root . --unit team.local.json --run runs/<run
 python -E -s assay/stage3_api.py --root . --unit team.local.json --run runs/<run-id> --phase main --step collect
 ```
 
-The later phases (`adv`, `judge`, `naming`, `stage4`) follow the same build, dryrun, send, poll and collect steps. The key comes from `ASSAY_API_KEY`, or from the SDK's default credentials (for example `ANTHROPIC_API_KEY`) if that is not set.
+The later phases (`adv`, `judge`, `naming`, `stage4`) follow the same build, dryrun, send, poll and collect steps. `send` makes one batch per provider (split by model where the provider needs it) and records them all in `stage3/<phase>_batch.json`; `poll` and `collect` follow every batch in that record.
 
 After stage 3, `assay/tallies.py`, `assay/verdict_dd.py` and `assay/verdict_run2.py` compute the tallies and the verdict, `assay/tables.py` and `assay/tables_dd.py` write the report tables, and `assay/check_report.py` checks every number in the report. METHOD sections 6 to 9 give the order.
+
+## Model providers
+
+Version 0.1 needed Claude: every model judgment went to the Claude API. Version 0.2 adds a provider layer (`assay/providers/`), so each judge role can use its own provider.
+
+| Provider | Status | Key | SDK |
+|---|---|---|---|
+| `anthropic` | Tested. The same requests as 0.1, byte for byte | `ANTHROPIC_API_KEY`, or a profile from `ant auth login` | `anthropic` |
+| `openai` | Built from OpenAI's API docs, not yet run against the live API | `OPENAI_API_KEY` | `openai` |
+| `fake` | Offline, for tests: replays answers from a file or writes schema-valid placeholders. No key, no network, no cost | none | none |
+
+Each provider's SDK reads its own key. The tool never reads, prints or saves a key.
+
+In the unit config, `review_models.primary` and `review_models.second` each take a model name (which means Anthropic, as in 0.1) or a provider and a model. A second judge from a different model family is recommended (METHOD 7.4):
+
+```json
+"review_models": {
+  "primary": {"provider": "anthropic", "model": "claude-opus-5-5"},
+  "second": {"provider": "openai", "model": "gpt-6.2-astra"}
+}
+```
+
+The primary judge also runs the calibration, naming, prosecution, judge, skeptic and gaming requests.
+
+**Prices.** `assay/prices.json` lists the price per 1M input and output tokens, the batch discount, the source and the date checked, for each provider and model. The dry run and the cost log use it. A review model with no row there stops the run. Check the prices before a run; the invoice is the authority.
+
+**How the OpenAI adapter works.** It writes the requests as a JSONL file for the Batch API on `/v1/responses`, uploads it, and creates a batch with a 24-hour window, one model per batch. Each request asks for strict structured output (`text.format` json_schema with `strict: true`; schemas are converted to strict form, and any keyword strict mode does not allow stops the run), `reasoning.effort` "high" and `max_output_tokens`. The dry run counts tokens with the input-token count endpoint, and falls back to an estimate of 4 characters per token, marked "estimated", if that call fails. Whether that endpoint is free is not confirmed. A refusal content part or an incomplete response is logged as a problem. Some details are not yet confirmed against the live API; each is marked "unverified" in `assay/providers/openai_provider.py`. Its cost log adds cached and reasoning tokens on top of the input and output counts, so it may overstate the cost, never understate it. OpenAI batches can take up to 24 hours; the poll step stops after 90 minutes, as for any batch.
+
+**Offline runs.** `--provider-override fake` sends every request to the fake provider and keeps the model names, so a whole stage 3 run can go offline. `--fake-answers <file>` replays answers from a JSON file of custom ID to answer. `tests/run_offline_stage3.py` runs build, dryrun, send, poll and collect on the fixture this way; see [tests/offline_stage3.md](tests/offline_stage3.md).
+
+**Review order.** For the double-coded cases, `stage3/review_order.json` records, from the seed, which judge counts as reviewing first on each case (half each way), and every review row carries it (METHOD 7.4).
 
 ## Repository layout
 
@@ -229,15 +260,17 @@ After stage 3, `assay/tallies.py`, `assay/verdict_dd.py` and `assay/verdict_run2
 | `docs/proxy-measures-spec.md` | The exact rules for T3′, T4′ and T8′ (DD1 to DD3) |
 | `docs/rulings.md` | Rulings that settle ambiguous wording in the method and the spec |
 | `assay/` | The measurement, case-file, API review, verdict, table and report-check code |
+| `assay/providers/` | The model providers for the review stage: `anthropic`, `openai` and `fake` |
+| `assay/prices.json` | Model prices per provider, with source and date checked |
 | `extract/snapshot.py` | The snapshot extractor (Linear, git, Claude Code session logs) |
-| `tests/` | Known-answer fixtures with expected values, built without real data |
+| `tests/` | Known-answer fixtures with expected values, built without real data, and the offline stage 3 test |
 | `examples/team.example.json` | An example unit config for an invented team |
 | `tools/package_check.py` | A leak check: run it before publishing anything from this folder |
 | `LICENSE` | The MIT license |
 
 ## Status
 
-Version 0.1. The method is v1.4. Data sources are Linear, git and Claude Code session logs for now. Other trackers and agent runtimes need an adapter that writes the same snapshot files (METHOD section 12).
+Version 0.2. The method is v1.4. Data sources are Linear, git and Claude Code session logs for now. Other trackers and agent runtimes need an adapter that writes the same snapshot files (METHOD section 12).
 
 ## License
 
