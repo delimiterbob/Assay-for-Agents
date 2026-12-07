@@ -36,6 +36,35 @@ Both must end with `all checks passed` and exit code 0. Each takes a few seconds
    - `review_order.json` covers every double-coded case, half of them `second_first`, and every review row of those cases carries its order and provider
    - `assay/tallies.py collect` and `adv` read the answers without problems
 
+## The OpenRouter test
+
+`tests/run_offline_openrouter.py` tests the OpenRouter adapter (`assay/providers/openrouter_provider.py`) with no network and no real key. The adapter sends every call through one transport function; the test replaces it with a simulated OpenRouter that answers as OpenRouter's docs describe and records each call in memory. A made-up key string is set in the test's own process so the Authorization header can be checked, and is never passed to the steps it runs as subprocesses.
+
+```
+python -E -s tests/run_offline_openrouter.py --out <scratch>/offline_openrouter
+```
+
+It must end with `all checks passed` and exit code 0. It takes a few seconds.
+
+Part 1 checks the adapter piece by piece:
+- the batch body: keys in the order `endpoint`, `model`, `completion_window`, `requests` (in the bytes sent), endpoint `/v1/responses`, the `provider` block, no `models` array, the headers and the timeout
+- the judge options: defaults, and `zdr` with batch mode refused
+- the answer check against the schema the request sent: a valid answer passes, a wrong enum value, an extra key, a missing key or a wrong type fails
+- results read across two pages with the cursor; an error object on HTTP 200; `model_mismatch`, and an accepted dated suffix; a refusal, a content filter and a cut-off; a failed response
+- a 402 at submit stops with its `limit_source`; a 401 that echoes the key gives a cleaned message
+- sync mode: a 429 then success, a transient 402 then success, one request that runs out of its 4 retries, Retry-After honoured, and a 401 that stops further sends
+- the price fetch: a good row, a `"-1"` stop, a `"0"` without `:free` stop and a missing-model stop, with the list fetched once and without the key
+- the key limit: a stop with both numbers, and the remaining limit recorded
+
+Part 2 runs `main`, `adv` and `judge` in the same process with the primary judge on OpenRouter (batch mode, `anthropic/claude-opus-5.5`, through the simulated OpenRouter) and the second judge on the fake provider, with the same replayed answers as above (`cal-02` is a refusal). It checks that:
+- a step before the dry run stops for want of a price; the dry run fetches the model list once and later phases reuse `stage3/openrouter_prices.json`
+- a key limit below the estimate stops `send` before anything is sent
+- `poll` stops at `--poll-minutes` with the batch running, and a second `poll` finishes it without sending again
+- every batch ends, the refusal is the only problem, and `api_usage.jsonl` keeps the reported and the computed cost
+- `assay/tallies.py collect` and `adv` read the answers
+
+Last, it searches every output file, everything printed and every error message for the made-up key.
+
 ## Using the fake provider by hand
 
 Any stage 3 command takes `--provider-override fake`, and `--fake-answers <file>` with a JSON object of custom ID to answer: a string is the raw answer text, an object is written out as JSON, and `null` stands for a refusal. Sent fake batches are kept in `<run>/stage3/fake_batches/`. A unit config can also name the fake provider directly, for example `"primary": {"provider": "fake", "model": "fake-primary"}`.

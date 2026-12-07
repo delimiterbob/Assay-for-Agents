@@ -101,7 +101,7 @@ class Fake(Provider):
         return {"status": "ended" if ok else "failed", "native_status": "ended" if ok else "missing",
                 "counts": {}}
 
-    def results(self, client, batch_id):
+    def results(self, client, batch_id, model=None):
         p = os.path.join(client.store_dir, batch_id + ".jsonl")
         for ln in open(p, encoding="utf-8"):
             if not ln.strip():

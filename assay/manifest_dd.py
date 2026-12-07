@@ -64,14 +64,20 @@ def main():
         "models": {"primary": judges["primary"], "second": judges["second"], "skeptic": judges["primary"],
                    "settings": "effort high, structured JSON output, max output 32000 tokens, the provider's batch API "
                                "(anthropic: adaptive thinking, Message Batches; openai: reasoning effort, strict "
-                               "json_schema, Batch API on /v1/responses)"},
+                               "json_schema, Batch API on /v1/responses; openrouter: reasoning effort, strict "
+                               "json_schema, require_parameters, its batch API on /v1/responses or sync requests "
+                               "per the judge's mode)"},
         "started_at": a.started, "ended_at": a.ended,
         "api": {"by_model": by_model, "requests": len(use),
                 "input_tokens": sum(u["input_tokens"] for u in use), "output_tokens": sum(u["output_tokens"] for u in use),
                 "cache_creation_input_tokens": sum(u["cache_creation_input_tokens"] for u in use),
                 "cache_read_input_tokens": sum(u["cache_read_input_tokens"] for u in use),
-                "cost_usd": round(sum(u["cost_usd"] for u in use), 4),
-                "cost_basis": "usage times the list prices in assay/prices.json at each row's batch rate; the invoice is the authority",
+                "cost_usd": PV.cost_totals(use)["total_cost_usd"],
+                "cost_totals": PV.cost_totals(use),
+                "cost_basis": "usage times the list prices in assay/prices.json (or, for OpenRouter models not listed "
+                              "there, stage3/openrouter_prices.json) at each row's batch rate, or the provider's "
+                              "reported cost when every row has one (cost_totals.cost_basis); the invoice is the "
+                              "authority",
                 "dry_run_estimate_usd": dr.get("est_usd_with_worst_case", dr.get("est_usd")), "cap_usd": dr.get("cap_usd"),
                 "batches": batches},
     }

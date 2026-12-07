@@ -58,6 +58,11 @@ def main(root, unit, rd, proven):
     dr = json.load(open(os.path.join(rd, "stage3", "dry_run.json"), encoding="utf-8"))
     s2 = json.load(open(os.path.join(rd, "stage2_hashes.json"), encoding="utf-8"))
     ur = os.path.join(rd, "usage_readings.json")
+    prices = PV.load_prices()
+    orp_path = os.path.join(rd, "stage3", "openrouter_prices.json")   # OpenRouter rows the dry run fetched, if any
+    orp = json.load(open(orp_path, encoding="utf-8")) if os.path.exists(orp_path) else {}
+    for r in orp.get("prices", []):
+        prices.setdefault((r["provider"], r["model"]), r)
     man = {
         "run_id": os.path.basename(os.path.abspath(rd)),
         "method_version": "1.4",
@@ -77,15 +82,19 @@ def main(root, unit, rd, proven):
         "review_models": dict(PV.judges(cfg), method_deviation=(cfg.get("review_models") or {}).get("note")),
         "stage2_runs": s2,
         "api": {"price_basis_usd_per_1M": {"%s/%s" % k: [v["input_per_1M"], v["output_per_1M"], v["batch_discount"]]
-                                           for k, v in sorted(PV.load_prices().items())},
+                                           for k, v in sorted(prices.items())},
+                "openrouter_prices_fetched_at": orp.get("fetched_at"),
                 "price_basis_columns": ["input", "output", "batch multiplier"], "by_model": by_model,
-                "total_cost_usd": round(sum(u["cost_usd"] for u in usage), 4),
+                "total_cost_usd": PV.cost_totals(usage)["total_cost_usd"],
+                "cost_totals": PV.cost_totals(usage),
                 "total_input_tokens": sum(u["input_tokens"] for u in usage),
                 "total_output_tokens": sum(u["output_tokens"] for u in usage), "requests": len(usage),
                 "batches": batches, "cap_usd": dr.get("cap_usd"),
                 "dry_run_estimate_usd": {"main": dr.get("est_usd"), "with_worst_case_later_phases": dr.get("est_usd_with_worst_case")},
                 "go": open(os.path.join(rd, "stage3", "go.txt"), encoding="utf-8").read().strip(),
-                "note": "Costs are computed from usage at the price basis; the invoice is the authority (METHOD 7.9)."},
+                "note": "Costs are computed from usage at the price basis, or taken from the provider's reported "
+                        "cost when every row has one (cost_totals.cost_basis); the invoice is the authority "
+                        "(METHOD 7.9)."},
         "usage_readings": json.load(open(ur, encoding="utf-8")) if os.path.exists(ur) else "pending",
         "final_output_sha256": {f: sha(os.path.join(rd, f)) for f in have},
         "started": open(os.path.join(rd, "stage2_started.txt"), encoding="utf-8").read().strip(),

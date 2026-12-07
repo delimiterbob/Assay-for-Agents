@@ -6,13 +6,17 @@ Requests are built in a neutral form (req) and turned into each provider's paylo
              through output_config.format (json_schema). Tested.
   openai     the Batch API on /v1/responses, strict json_schema output, reasoning effort "high". Built from the docs,
              not yet run against the live API.
+  openrouter OpenRouter's REST API through the standard library: a batch on /v1/responses, or sync requests one at
+             a time (judge option "mode"). Built from the docs, not yet run against the live API.
   fake       offline replay or schema-valid placeholders, for tests (--provider-override fake).
 Each judge role (review_models.primary and .second) can use a different provider. Batches cannot set fallbacks, and
 a refusal or an empty answer is logged as a problem: the reviewing model is never swapped.
 
 Keys: each provider's standard credentials, read by its own SDK (ANTHROPIC_API_KEY or an `ant auth login` profile;
-OPENAI_API_KEY). Keys are never printed, logged, saved or copied into another variable name.
-Prices: assay/prices.json, per provider and model.
+OPENAI_API_KEY), or for OpenRouter read from OPENROUTER_API_KEY only to build each call's Authorization header.
+Keys are never printed, logged, saved or copied into another variable name.
+Prices: assay/prices.json, per provider and model. An OpenRouter model with no row there is priced at the dry run
+from OpenRouter's model list (GET /models, once), saved to stage3/openrouter_prices.json and reused by later steps.
 
 Phases (each one batch):
   main     7.3 case reviews (primary model, first_order in batches of 5), second-model reviews of the
@@ -25,7 +29,10 @@ Phases (each one batch):
   retry    resends, once, the cases of one phase that came back with no usable answer (--of <phase>).
 Steps: build, dryrun, send, poll, collect. "send" needs --go (the owner's go for the run) and a dry run under the cap.
 "send" makes one batch per provider (and per model, for providers whose batches hold one model) and records each
-in <phase>_batch.json; "poll" and "collect" follow every batch in that record.
+in <phase>_batch.json; "poll" and "collect" follow every batch in that record. For an OpenRouter judge, "send" first
+reads the key's remaining limit (GET /key) and stops if it is below the phase's OpenRouter estimate.
+"poll" stops after --poll-minutes (default 90) from the send. OpenAI and OpenRouter batches can take up to 24 hours:
+run "poll" again later. It follows the batches already recorded and never sends again.
 
 Review order (METHOD 7.4): for the double-coded cases, stage3/review_order.json records, from the seed, which judge
 counts as reviewing first ("primary_first" or "second_first", half each), and every review row carries it.
@@ -35,7 +42,7 @@ counts the tokens and writes <out>/stage3/dry_run_phase1.json. It sends nothing.
 
 Usage:
   python -I stage3_api.py --root <repo root> --unit <unit.json> --run <run> --phase main|adv|judge|stage4|retry --step build|dryrun|send|poll|collect [--of main] [--go]
-         [--provider-override fake] [--fake-answers <custom_id -> answer JSON>]
+         [--provider-override fake] [--fake-answers <custom_id -> answer JSON>] [--poll-minutes 90]
   python -I stage3_api.py --root <repo root> --unit <unit.json> --step plan1 --run runs/<earlier run> --dd-run runs/<earlier run> --out runs/<next run>
 """
 import argparse
@@ -50,7 +57,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import providers as PV  # noqa: E402
-from providers.base import TERMINAL  # noqa: E402
+from providers.base import TERMINAL, schema_errors  # noqa: E402
 
 MODEL_ALIASES = PV.MODEL_ALIASES
 DEFAULT_MODELS = PV.DEFAULT_MODELS   # METHOD 7.9 defaults
@@ -357,14 +364,42 @@ class Ctx:
         self.primary = self.judges["primary"]["model"]
         self.second = self.judges["second"]["model"]
         self.prices = PV.load_prices()
+        self.fetch_prices = False   # set by the dry run: an OpenRouter model with no price row may be fetched
         for j in self.judges.values():
+            if j["provider"] == "openrouter" and (j["provider"], j["model"]) not in self.prices:
+                continue   # priced from stage3/openrouter_prices.json, which the dry run writes
             PV.price(j["provider"], j["model"], self.prices)   # stops if there is no price basis
         self.id_re = re.compile(self.cfg["id_regex"])
-        from providers import fake_provider
+        from providers import fake_provider, openrouter_provider
         fake_provider.CONFIG.update(store_dir=self.s3("fake_batches"), answers=fake_answers)
+        openrouter_provider.CONFIG.update(store_dir=self.s3("openrouter_sync"))
 
     def price(self, provider, model):
+        if provider == "openrouter" and (provider, model) not in self.prices:
+            self.openrouter_price(model)
         return PV.price(provider, model, self.prices)
+
+    def openrouter_price(self, model):
+        """An OpenRouter model with no row in prices.json: its row from stage3/openrouter_prices.json, or, in the
+        dry run, from OpenRouter's model list (fetched once), added to that file with the fetch time. Other steps
+        never fetch: they stop if the dry run has not priced the model."""
+        p_ = self.s3("openrouter_prices.json")
+        doc = json.load(open(p_, encoding="utf-8")) if os.path.exists(p_) else None
+        rows = {r["model"]: r for r in (doc or {}).get("prices", [])}
+        if model not in rows:
+            if not self.fetch_prices:
+                raise SystemExit("no price basis for review model openrouter/%s: run the dry run first (it prices "
+                                 "the model from OpenRouter's model list), or add it to assay/prices.json" % model)
+            from providers import openrouter_provider
+            for r in openrouter_provider.fetch_prices([model]):
+                rows[r["model"]] = r
+            dump({"about": "OpenRouter list prices used by this run, from GET /api/v1/models, in USD per 1M tokens. "
+                           "The batch price is not in that list, so batch_discount is 1.0 and estimates err high. "
+                           "Later steps reuse this file; the invoice is the authority.",
+                  "fetched_at": max(r["fetched_at"] for r in rows.values()),
+                  "prices": [rows[k] for k in sorted(rows)]}, p_)
+        for m, r in rows.items():
+            self.prices.setdefault(("openrouter", m), r)
 
     def sample(self):
         return json.load(open(os.path.join(self.run, "stage3", "sample.json"), encoding="utf-8"))
@@ -391,9 +426,13 @@ def req(cid, kind, judge, cases, system, schema, user, **meta):
     """A neutral request. `judge` is {"provider": ..., "model": ...} (a plain model name means Anthropic)."""
     if isinstance(judge, str):
         judge = {"provider": PV.DEFAULT_PROVIDER, "model": judge}
-    return dict({"custom_id": cid, "kind": kind, "provider": judge["provider"], "model": judge["model"],
-                 "cases": cases, "system": system, "schema": schema,
-                 "user": user, "max_tokens": MAX_TOKENS.get(kind, MAX_TOKENS_DEFAULT)}, **meta)
+    out = dict({"custom_id": cid, "kind": kind, "provider": judge["provider"], "model": judge["model"],
+                "cases": cases, "system": system, "schema": schema,
+                "user": user, "max_tokens": MAX_TOKENS.get(kind, MAX_TOKENS_DEFAULT)}, **meta)
+    opts = {k: v for k, v in judge.items() if k not in ("provider", "model")}
+    if opts:   # an openrouter judge's mode, zdr and data_collection; other judges carry none
+        out["provider_options"] = opts
+    return out
 
 
 # ---------------------------------------------------------------- builders
@@ -764,10 +803,19 @@ def totals(rows):
 
 
 def spent(cx):
-    return round(sum(x["cost_usd"] for x in jl(cx.s3("api_usage.jsonl"))), 4)
+    """Spend so far for the cap: each row's computed cost, or the provider's reported cost where that is higher."""
+    return round(sum(max(x["cost_usd"], x.get("reported_cost_usd") or 0) for x in jl(cx.s3("api_usage.jsonl"))), 4)
+
+
+def price_judges(cx):
+    """The dry run may fetch OpenRouter prices: price every judge first, so a missing model stops before counting."""
+    cx.fetch_prices = True
+    for j in cx.judges.values():
+        cx.price(j["provider"], j["model"])
 
 
 def step_dryrun(cx, phase, a):
+    price_judges(cx)
     clients = Clients()
     rows = count_rows(cx, clients, load_reqs(cx, phase))
     res = dict(totals(rows), phase=phase, requests_detail=rows, pricing_per_1M=pricing_used(cx, rows),
@@ -851,9 +899,13 @@ def step_send(cx, phase, a):
                          "to send again" % cx.s3(phase + "_batch.json"))
     reqs = load_reqs(cx, phase)
     clients = Clients()
+    groups = send_groups(reqs)
+    key_check = openrouter_key_check(cx, clients, dr, groups)
     rec = {"sent_at": now(), "requests": len(reqs), "status": "in_progress", "free_commit_gb_at_send": gb,
            "batches": []}
-    for (prov_name, model), group in send_groups(reqs):
+    if key_check:
+        rec["openrouter_key"] = key_check
+    for (prov_name, model), group in groups:
         prov = PV.get(prov_name)
         items = [(r["custom_id"], prov.request(r)) for r in group]
         bid = prov.submit(clients(prov_name), items)
@@ -866,6 +918,21 @@ def step_send(cx, phase, a):
         rec["ended_at"] = now()
         print("no requests in this phase: nothing sent")
     dump(rec, cx.s3(phase + "_batch.json"))
+
+
+def openrouter_key_check(cx, clients, dr, groups):
+    """Before anything is sent: if any request goes to OpenRouter, read the key's remaining limit (GET /key). Stop if
+    there is a limit and it is below this phase's OpenRouter estimate (the dry-run rows for openrouter). Returns
+    what to record in the batch record (the remaining limit, never the key), or None."""
+    if not any(prov == "openrouter" for (prov, _), _ in groups):
+        return None
+    est = round(sum(x["est_usd"] for x in dr.get("requests_detail", []) if x.get("provider") == "openrouter"), 4)
+    left = PV.get("openrouter").key_limit(clients("openrouter"))
+    if left is not None and left < est:
+        raise SystemExit("the OpenRouter key's remaining limit is $%.4f, below this phase's OpenRouter estimate of "
+                         "$%.4f: not sending" % (left, est))
+    return {"limit_remaining": left, "openrouter_est_usd": est, "phase_est_usd": dr.get("est_usd"),
+            "checked_at": now()}
 
 
 def send_groups(reqs):
@@ -920,8 +987,10 @@ def step_poll(cx, phase, a, minutes=9.0):
             dump(b, cx.s3(phase + "_batch.json"))
             return
         dump(b, cx.s3(phase + "_batch.json"))
-        if el > 90:
-            print("90 minutes passed: stop and report")
+        limit = getattr(a, "poll_minutes", 90.0)
+        if el >= limit:
+            print("%g minutes passed since the send: stop and report. OpenAI and OpenRouter batches can take up to "
+                  "24 hours: run poll again later (it follows the recorded batches and sends nothing)" % limit)
             return
         if time.time() - t0 > minutes * 60:
             print("poll window over; run poll again")
@@ -951,21 +1020,25 @@ def step_collect(cx, phase, a):
     for x in bl:
         prov = PV.get(x["provider"])
         seen_ids = set()
-        for res in prov.results(clients(x["provider"]), x["batch_id"]):
+        for res in prov.results(clients(x["provider"]), x["batch_id"], model=x.get("model")):
             cid_ = res["custom_id"]
             seen_ids.add(cid_)
             r = reqs[cid_]
             rec = dict(res["native"], custom_id=cid_, provider=x["provider"], stop=res["stop"])
+            # the Anthropic cache fields are on every row (0 elsewhere), so the manifest code reads any provider's
+            # rows; other providers report cached tokens in cached_input_tokens. A provider that reports its own
+            # cost (OpenRouter) adds reported_cost_usd; cost_usd is always computed from usage at the price basis.
+            ui = dict({"cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}, **res["usage"])
+            billed = (ui.get("input_tokens") or 0) + (ui.get("output_tokens") or 0) > 0 or ui.get("reported_cost_usd")
+            if res["stop"] != "error" or billed:
+                # an error row that reports tokens was billed (an OpenRouter model mismatch, for example): log it
+                usd = prov.cost_usd(ui, cx.price(x["provider"], r["model"]))
+                usage.append(dict(ui, custom_id=cid_, provider=x["provider"], model=res["model"], phase=phase,
+                                  kind=r["kind"], cost_usd=round(usd, 6)))
             if res["stop"] == "error":
                 problems.append({"custom_id": cid_, "problem": res["error"] or "error", "all_cases": r["cases"]})
                 raw.append(rec)
                 continue
-            # the Anthropic cache fields are on every row (0 elsewhere), so the manifest code reads any provider's
-            # rows; other providers report cached tokens in cached_input_tokens
-            ui = dict({"cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}, **res["usage"])
-            usd = prov.cost_usd(ui, cx.price(x["provider"], r["model"]))
-            usage.append(dict(ui, custom_id=cid_, provider=x["provider"], model=res["model"], phase=phase,
-                              kind=r["kind"], cost_usd=round(usd, 6)))
             rec["model"] = res["model"]
             text = res["text"]
             rec["text"] = text
@@ -979,6 +1052,12 @@ def step_collect(cx, phase, a):
             except Exception as e:
                 problems.append({"custom_id": cid_, "problem": "parse: %s" % e, "stop": res["stop"],
                                  "stop_reason": res["native"].get("stop_reason", res["stop"]), "all_cases": r["cases"]})
+                continue
+            bad = schema_errors(data, prov.answer_schema(r)) if prov.validates_answers else []
+            if bad:
+                # a provider whose structured output may be only a hint (OpenRouter): an answer off the schema is a
+                # problem, never used
+                problems.append({"custom_id": cid_, "problem": "schema: %s" % "; ".join(bad), "all_cases": r["cases"]})
                 continue
             if r["kind"] in ("finding_skeptic", "gaming"):
                 txt = data.get("summary") if r["kind"] == "gaming" else data.get("reason")
@@ -1143,6 +1222,7 @@ def step_plan1(a):
         raise SystemExit("free commit %.2f GB is under 2 GB: stop" % gb)
     cx = Ctx(a.root, a.run, out=a.out, dd_run=a.dd_run, dd_cases=a.dd_cases, unit=a.unit,
              provider_override=a.provider_override, fake_answers=a.fake_answers)
+    price_judges(cx)
     clients = Clients()
     phases = {}
     main = build_main(cx, record_order=False)
@@ -1213,6 +1293,8 @@ if __name__ == "__main__":
     ap.add_argument("--go", action="store_true", help="the owner has said go for this run")
     ap.add_argument("--provider-override", choices=list(PV.NAMES), default=None,
                     help="send every request to this provider, keeping the model names (fake: a whole run offline)")
+    ap.add_argument("--poll-minutes", type=float, default=90.0,
+                    help="poll: stop this many minutes after the send (default 90); run poll again later to go on")
     ap.add_argument("--fake-answers", default=None,
                     help="fake provider: a JSON file of custom_id -> answer to replay (null = a refusal)")
     a = ap.parse_args()

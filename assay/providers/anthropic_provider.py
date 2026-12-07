@@ -51,7 +51,7 @@ class Anthropic(Provider):
         return {"status": "ended" if bt.processing_status == "ended" else "in_progress",
                 "native_status": bt.processing_status, "counts": counts}
 
-    def results(self, client, batch_id):
+    def results(self, client, batch_id, model=None):
         for res in client.messages.batches.results(batch_id):
             if res.result.type != "succeeded":
                 # errored, canceled or expired: no answer

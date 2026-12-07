@@ -2,7 +2,7 @@
 
 **Done means done. A work evaluator for AI agent teams. Part of BeingOS.**
 
-Assay for Agents tests one belief about a team of AI agents: that the agents are doing well and aren't struggling. It reads a frozen, read-only snapshot of the team's work tracker, git history and agent session logs. Code computes every rate and the verdict. Models review sampled cases, and every model judgment that drives a conclusion faces an adversarial check. The review models can come from Anthropic or OpenAI, and each judge role can use a different provider. The output is a report for the team's owner, where every number traces back to a source file.
+Assay for Agents tests one belief about a team of AI agents: that the agents are doing well and aren't struggling. It reads a frozen, read-only snapshot of the team's work tracker, git history and agent session logs. Code computes every rate and the verdict. Models review sampled cases, and every model judgment that drives a conclusion faces an adversarial check. The review models can come from Anthropic, OpenAI or OpenRouter, and each judge role can use a different provider. The output is a report for the team's owner, where every number traces back to a source file.
 
 The full contract is [METHOD.md](METHOD.md).
 
@@ -152,7 +152,7 @@ Use a rolling window, for example the last four weeks, plus a "since the last ru
 
 - Python 3.10 or later. Stages 1 and 2 use only the standard library.
 - `git` on the path, for the snapshot.
-- For the review stage: the official Python SDK of each provider you use (`anthropic`, `openai`) and its API key. See [Model providers](#model-providers).
+- For the review stage: the official Python SDK of each provider you use (`anthropic`, `openai`) and its API key. OpenRouter needs no SDK, only `OPENROUTER_API_KEY`. See [Model providers](#model-providers).
 - For the Linear step of the snapshot: a read-only Linear API key.
 
 Run Python with `-E -s` (or `-I`) so that no stray environment or user packages change the results.
@@ -217,21 +217,24 @@ python -E -s assay/stage3_api.py --root . --unit team.local.json --run runs/<run
 python -E -s assay/stage3_api.py --root . --unit team.local.json --run runs/<run-id> --phase main --step collect
 ```
 
+`poll` checks about once a minute and stops 90 minutes after the send (`--poll-minutes` sets another limit). OpenAI and OpenRouter batches can take up to 24 hours, so run `poll` again later. It follows the batches already recorded in `stage3/<phase>_batch.json` and never sends anything again.
+
 The later phases (`adv`, `judge`, `naming`, `stage4`) follow the same build, dryrun, send, poll and collect steps. `send` makes one batch per provider (split by model where the provider needs it) and records them all in `stage3/<phase>_batch.json`; `poll` and `collect` follow every batch in that record.
 
 After stage 3, `assay/tallies.py`, `assay/verdict_dd.py` and `assay/verdict_run2.py` compute the tallies and the verdict, `assay/tables.py` and `assay/tables_dd.py` write the report tables, and `assay/check_report.py` checks every number in the report. METHOD sections 6 to 9 give the order.
 
 ## Model providers
 
-Version 0.1 needed Claude: every model judgment went to the Claude API. Version 0.2 adds a provider layer (`assay/providers/`), so each judge role can use its own provider.
+Version 0.1 needed Claude: every model judgment went to the Claude API. Version 0.2 adds a provider layer (`assay/providers/`), so each judge role can use its own provider. Version 0.3 adds OpenRouter.
 
 | Provider | Status | Key | SDK |
 |---|---|---|---|
 | `anthropic` | Tested. The same requests as 0.1, byte for byte | `ANTHROPIC_API_KEY`, or a profile from `ant auth login` | `anthropic` |
 | `openai` | Built from OpenAI's API docs, not yet run against the live API | `OPENAI_API_KEY` | `openai` |
+| `openrouter` | Built from OpenRouter's API docs and tested against a simulated OpenRouter, not yet run against the live API | `OPENROUTER_API_KEY` | none: its REST API through Python's standard library |
 | `fake` | Offline, for tests: replays answers from a file or writes schema-valid placeholders. No key, no network, no cost | none | none |
 
-Each provider's SDK reads its own key. The tool never reads, prints or saves a key.
+Each provider's SDK reads its own key. The OpenRouter adapter reads `OPENROUTER_API_KEY` from the environment only to build each call's Authorization header. The tool never prints, logs or saves a key.
 
 In the unit config, `review_models.primary` and `review_models.second` each take a model name (which means Anthropic, as in 0.1) or a provider and a model. A second judge from a different model family is recommended (METHOD 7.4):
 
@@ -246,7 +249,30 @@ The primary judge also runs the calibration, naming, prosecution, judge, skeptic
 
 **Prices.** `assay/prices.json` lists the price per 1M input and output tokens, the batch discount, the source and the date checked, for each provider and model. The dry run and the cost log use it. A review model with no row there stops the run. Check the prices before a run; the invoice is the authority.
 
-**How the OpenAI adapter works.** It writes the requests as a JSONL file for the Batch API on `/v1/responses`, uploads it, and creates a batch with a 24-hour window, one model per batch. Each request asks for strict structured output (`text.format` json_schema with `strict: true`; schemas are converted to strict form, and any keyword strict mode does not allow stops the run), `reasoning.effort` "high" and `max_output_tokens`. The dry run counts tokens with the input-token count endpoint, and falls back to an estimate of 4 characters per token, marked "estimated", if that call fails. Whether that endpoint is free is not confirmed. A refusal content part or an incomplete response is logged as a problem. Some details are not yet confirmed against the live API; each is marked "unverified" in `assay/providers/openai_provider.py`. Its cost log adds cached and reasoning tokens on top of the input and output counts, so it may overstate the cost, never understate it. OpenAI batches can take up to 24 hours; the poll step stops after 90 minutes, as for any batch.
+**OpenRouter.** A judge on OpenRouter names a model by its OpenRouter ID, `<author>/<slug>`, and can add three options: `mode` (`"batch"`, the default, or `"sync"`), `zdr` (default `false`) and `data_collection` (default `"deny"`). For example:
+
+```json
+"review_models": {
+  "primary": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5"},
+  "second": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "mode": "batch"}
+}
+```
+
+These IDs are examples. Check every ID against OpenRouter's live model list before a run; the dry run stops if a model is not there. The run manifest records each judge's provider, model and options.
+
+**How the OpenRouter adapter works.** It calls OpenRouter's documented REST API (`https://openrouter.ai/api/v1`) through Python's standard library, because the OpenAI SDK cannot send OpenRouter's batch body. Each request is a Responses API body built as for OpenAI (strict `json_schema` output, `reasoning.effort` "high", `max_output_tokens`), plus a `provider` block with `require_parameters: true` and `data_collection: "deny"` (and `zdr: true` when asked). There is never a `models` array, so OpenRouter never falls back to another model, and an answer from any model other than the one asked for (or that ID with a date suffix) is logged as an error (`model_mismatch`) and not used. Some providers behind OpenRouter treat the schema only as a hint, so each answer is also checked against the schema in code, and an answer off the schema is logged as a problem.
+- In batch mode, one batch per model goes to `POST /batches` on `/v1/responses` with a 24-hour window; poll and collect follow it, reading the results page by page. A 402 at submit stops the run and names the limit that was hit.
+- In sync mode, `send` sends the requests one at a time in the foreground, retrying a rate limit or an overloaded provider up to 4 times, and keeps the answers in `stage3/openrouter_sync/`; `poll` and `collect` then work as for a batch. Sync mode pays the full price.
+- OpenRouter has no token-counting endpoint, so the dry run estimates input tokens at 4 characters per token plus 15%, marked "estimated".
+- Prices: a model listed in `assay/prices.json` uses that row. Otherwise the dry run reads OpenRouter's model list once (no key needed), takes the model's list price, and saves it to `stage3/openrouter_prices.json` for the later steps. OpenRouter's batch price is not in that list, so the estimate uses the full price and errs high. A model that is missing, priced `-1` (a router) or priced 0 without `:free` stops the run.
+- Before `send --go`, the adapter reads the key's remaining limit (`GET /key`). If the key has a limit below the phase's OpenRouter estimate, it stops and reports both numbers. The remaining limit, never the key, is kept in the batch record.
+- The cost log keeps OpenRouter's own reported cost beside the cost computed from usage. The run total uses the reported cost when every row has one, else the computed cost, and the manifest says which.
+
+Details the docs did not settle are marked "unverified" in `assay/providers/openrouter_provider.py`. `tests/run_offline_openrouter.py` tests the adapter against a simulated OpenRouter, with no network and no key.
+
+**Privacy on OpenRouter.** An OpenRouter batch keeps the prompts for 30 days and cannot use zero data retention, so batch mode with `zdr: true` stops the run. For sensitive team data, use `"mode": "sync", "zdr": true`, at the full price. The case files hold the team's work records, so choose this before the first send.
+
+**How the OpenAI adapter works.** It writes the requests as a JSONL file for the Batch API on `/v1/responses`, uploads it, and creates a batch with a 24-hour window, one model per batch. Each request asks for strict structured output (`text.format` json_schema with `strict: true`; schemas are converted to strict form, and any keyword strict mode does not allow stops the run), `reasoning.effort` "high" and `max_output_tokens`. The dry run counts tokens with the input-token count endpoint, and falls back to an estimate of 4 characters per token, marked "estimated", if that call fails. Whether that endpoint is free is not confirmed. A refusal content part or an incomplete response is logged as a problem. Some details are not yet confirmed against the live API; each is marked "unverified" in `assay/providers/openai_provider.py`. Its cost log adds cached and reasoning tokens on top of the input and output counts, so it may overstate the cost, never understate it. OpenAI batches can take up to 24 hours; run the poll step again later (see `--poll-minutes` above).
 
 **Offline runs.** `--provider-override fake` sends every request to the fake provider and keeps the model names, so a whole stage 3 run can go offline. `--fake-answers <file>` replays answers from a JSON file of custom ID to answer. `tests/run_offline_stage3.py` runs build, dryrun, send, poll and collect on the fixture this way; see [tests/offline_stage3.md](tests/offline_stage3.md).
 
@@ -260,17 +286,17 @@ The primary judge also runs the calibration, naming, prosecution, judge, skeptic
 | `docs/proxy-measures-spec.md` | The exact rules for T3′, T4′ and T8′ (DD1 to DD3) |
 | `docs/rulings.md` | Rulings that settle ambiguous wording in the method and the spec |
 | `assay/` | The measurement, case-file, API review, verdict, table and report-check code |
-| `assay/providers/` | The model providers for the review stage: `anthropic`, `openai` and `fake` |
+| `assay/providers/` | The model providers for the review stage: `anthropic`, `openai`, `openrouter` and `fake` |
 | `assay/prices.json` | Model prices per provider, with source and date checked |
 | `extract/snapshot.py` | The snapshot extractor (Linear, git, Claude Code session logs) |
-| `tests/` | Known-answer fixtures with expected values, built without real data, and the offline stage 3 test |
+| `tests/` | Known-answer fixtures with expected values, built without real data, and the offline stage 3 and OpenRouter tests |
 | `examples/team.example.json` | An example unit config for an invented team |
 | `tools/package_check.py` | A leak check: run it before publishing anything from this folder |
 | `LICENSE` | The MIT license |
 
 ## Status
 
-Version 0.2. The method is v1.4. Data sources are Linear, git and Claude Code session logs for now. Other trackers and agent runtimes need an adapter that writes the same snapshot files (METHOD section 12).
+Version 0.3. The method is v1.4. Data sources are Linear, git and Claude Code session logs for now. Other trackers and agent runtimes need an adapter that writes the same snapshot files (METHOD section 12).
 
 ## License
 

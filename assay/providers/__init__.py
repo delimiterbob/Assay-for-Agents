@@ -6,14 +6,17 @@ polls it and reads the results back in one normalized shape. See base.py for the
   anthropic  the Claude API through the official `anthropic` SDK (Message Batches). Tested.
   openai     the OpenAI Batch API on /v1/responses through the official `openai` SDK. Built from OpenAI's docs,
              not yet run against the live API.
+  openrouter OpenRouter's REST API (batch or sync, on /v1/responses) through the standard library. Built from
+             OpenRouter's docs, not yet run against the live API.
   fake       offline: replays answers from a file or writes schema-valid placeholders. For tests.
 
-Prices are in assay/prices.json, one row per provider and model.
+Prices are in assay/prices.json, one row per provider and model. An OpenRouter model with no row there is priced
+from OpenRouter's model list at the dry run (stage3_api.py, stage3/openrouter_prices.json).
 """
 import json
 import os
 
-NAMES = ("anthropic", "openai", "fake")
+NAMES = ("anthropic", "openai", "openrouter", "fake")
 DEFAULT_PROVIDER = "anthropic"
 # Short names for Claude models (a plain string in review_models means an Anthropic model).
 MODEL_ALIASES = {"the evaluator's own model": "claude-opus-5-5", "opus": "claude-opus-5-5",
@@ -33,6 +36,8 @@ def get(name):
             from . import anthropic_provider as mod
         elif name == "openai":
             from . import openai_provider as mod
+        elif name == "openrouter":
+            from . import openrouter_provider as mod
         else:
             from . import fake_provider as mod
         _LOADED[name] = mod.PROVIDER
@@ -42,7 +47,8 @@ def get(name):
 def judge(value, default_model, override=None):
     """A review_models entry as {"provider": ..., "model": ...}.
     A plain string (or nothing) is an Anthropic model, with the short names in MODEL_ALIASES.
-    `override` (for example "fake") replaces the provider and keeps the model name."""
+    An openrouter judge also carries its options, with defaults: mode ("batch" or "sync"), zdr and data_collection.
+    `override` (for example "fake") replaces the provider and keeps the model name (and any options)."""
     if value is None or value == "":
         out = {"provider": DEFAULT_PROVIDER, "model": default_model}
     elif isinstance(value, str):
@@ -55,6 +61,9 @@ def judge(value, default_model, override=None):
         if prov == DEFAULT_PROVIDER:
             model = MODEL_ALIASES.get(model, model)
         out = {"provider": prov, "model": model}
+        if prov == "openrouter":
+            from . import openrouter_provider
+            out.update(openrouter_provider.options(model, value))   # stops on zdr with batch mode
     else:
         raise SystemExit("review model %r is neither a model name nor {\"provider\": ..., \"model\": ...}" % (value,))
     if override:
@@ -70,6 +79,22 @@ def judges(cfg, override=None):
             "second": judge(rm.get("second"), DEFAULT_MODELS[1], override)}
 
 
+def cost_totals(usage):
+    """The run's cost from stage3/api_usage.jsonl rows. Each row has cost_usd, computed from usage at the price basis;
+    an OpenRouter row also has reported_cost_usd, OpenRouter's own usage.cost (or null). The total is the reported
+    cost when every row has one, else the computed cost, and `cost_basis` says which."""
+    computed = round(sum(u["cost_usd"] for u in usage), 4)
+    rep = [u.get("reported_cost_usd") for u in usage]
+    have = [x for x in rep if x is not None]
+    all_reported = bool(usage) and len(have) == len(usage)
+    return {"total_cost_usd": round(sum(have), 4) if all_reported else computed,
+            "cost_basis": "reported by the provider on every row" if all_reported else
+                          "computed from usage at the price basis",
+            "computed_cost_usd": computed,
+            "reported_cost_usd": round(sum(have), 4) if have else None,
+            "rows_with_reported_cost": len(have)}
+
+
 def load_prices(path=PRICES_PATH):
     """{(provider, model): row} from prices.json."""
     doc = json.load(open(path, encoding="utf-8"))
@@ -78,7 +103,8 @@ def load_prices(path=PRICES_PATH):
 
 def price(provider, model, table=None):
     """(input $/1M, output $/1M, batch multiplier) for a provider and model. The fake provider costs nothing.
-    Stops if prices.json has no row for a real model: a run is never priced on a guess."""
+    Stops if the table has no row for a real model: a run is never priced on a guess. (stage3_api.py adds the
+    OpenRouter rows it fetched from OpenRouter's model list to the table it passes.)"""
     if provider == "fake":
         return (0.0, 0.0, 1.0)
     table = table if table is not None else load_prices()

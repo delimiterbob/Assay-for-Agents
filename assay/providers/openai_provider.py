@@ -210,7 +210,7 @@ class OpenAI(Provider):
         counts = {k: _get(rc, k) for k in ("total", "completed", "failed")} if rc is not None else {}
         return {"status": STATUS.get(st, "in_progress"), "native_status": st, "counts": counts}
 
-    def results(self, client, batch_id):
+    def results(self, client, batch_id, model=None):
         bt = client.batches.retrieve(batch_id)   # unverified, as in poll
         seen = set()
         for fid in (_get(bt, "output_file_id"), _get(bt, "error_file_id")):

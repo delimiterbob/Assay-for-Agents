@@ -27,4 +27,4 @@ The first must end with `failed 0`, and the second with every value passing. The
 
 ## Offline stage 3
 
-`run_offline_stage3.py` runs the API review stage end to end on `fixture_dd/` with the fake provider: no network, no key, no cost. See [offline_stage3.md](offline_stage3.md).
+`run_offline_stage3.py` runs the API review stage end to end on `fixture_dd/` with the fake provider: no network, no key, no cost. `run_offline_openrouter.py` tests the OpenRouter adapter against a simulated OpenRouter, and runs the review stage end to end with the primary judge on it. See [offline_stage3.md](offline_stage3.md).
